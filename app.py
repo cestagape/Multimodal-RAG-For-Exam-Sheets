@@ -11,14 +11,11 @@ import shutil
 from pathlib import Path
 import logging
 
-# Import the core system
 from src import PDFRetrievalSystem, Config
 
-# Configure logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-# Page configuration
 st.set_page_config(
     page_title="PDF Embedding Search",
     page_icon="📚",
@@ -26,7 +23,7 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-# Custom CSS
+# CSS
 st.markdown("""
     <style>
     .big-font {
@@ -42,10 +39,6 @@ st.markdown("""
     </style>
     """, unsafe_allow_html=True)
 
-
-# ============================================================================
-# Session State Initialization
-# ============================================================================
 
 @st.cache_resource
 def initialize_system():
@@ -69,11 +62,11 @@ if 'system' not in st.session_state:
 # ============================================================================
 
 with st.sidebar:
-    st.title("📚 PDF Search System")
+    st.title("PDF Search System")
     st.markdown("---")
     
     # System stats
-    st.subheader("📊 System Statistics")
+    st.subheader("System Statistics")
     try:
         indexed_pdfs = st.session_state.system.storage.get_all_pdfs()
         total_pages = sum(
@@ -95,12 +88,12 @@ with st.sidebar:
     st.markdown("---")
     
     # Model info
-    st.subheader("🤖 Model Info")
+    st.subheader("Model Info")
     st.text(f"Model: {st.session_state.system.config.model_name}")
     
     st.markdown("---")
     
-    # Clear data button
+    # Delete button
     if st.button("🗑️ Clear All Data", type="secondary"):
         try:
             for dir_path in [st.session_state.system.config.embeddings_dir, 
@@ -111,10 +104,10 @@ with st.sidebar:
             
             st.session_state.system.retrieval.pdf_embeddings.clear()
             st.session_state.system.retrieval.pdf_metadata.clear()
-            st.success("✅ All data cleared!")
+            st.success("All data cleared!")
             st.rerun()
         except Exception as e:
-            st.error(f"❌ Error: {e}")
+            st.error(f"Error: {e}")
 
 
 # ============================================================================
@@ -145,7 +138,7 @@ with tab1:
     if uploaded_files:
         st.info(f"📄 {len(uploaded_files)} file(s) selected")
         
-        if st.button("🚀 Process PDFs", type="primary"):
+        if st.button("Process PDFs", type="primary"):
             progress_bar = st.progress(0)
             status_text = st.empty()
             
@@ -154,38 +147,33 @@ with tab1:
                 try:
                     status_text.text(f"Processing {uploaded_file.name}...")
                     
-                    # Save uploaded file
                     file_path = st.session_state.system.config.pdfs_dir / uploaded_file.name
                     with open(file_path, "wb") as f:
                         f.write(uploaded_file.getbuffer())
                     
-                    # Process the PDF
                     st.session_state.system.process_pdf(str(file_path))
-                    results.append(f"✅ {uploaded_file.name}")
+                    results.append(f"Uploaded: {uploaded_file.name}")
                     
                 except Exception as e:
-                    results.append(f"❌ {uploaded_file.name}: {str(e)}")
+                    results.append(f"{uploaded_file.name}: {str(e)}")
                     logger.error(f"Error processing {uploaded_file.name}: {e}")
                 
-                # Update progress
                 progress_bar.progress((i + 1) / len(uploaded_files))
             
             status_text.empty()
             progress_bar.empty()
             
-            # Show results
             st.success("Processing complete!")
             for result in results:
-                if "✅" in result:
+                if "uploaded" in result:
                     st.success(result)
                 else:
                     st.error(result)
             
-            # Reload page to update stats
             st.rerun()
     
     # Instructions
-    with st.expander("ℹ️ Instructions"):
+    with st.expander("Instructions"):
         st.markdown("""
         1. Click **Browse files** to select PDFs
         2. Select one or more PDF files
@@ -225,7 +213,7 @@ with tab2:
     # Search button
     if st.button("🔍 Search", type="primary"):
         if not search_query.strip():
-            st.warning("⚠️ Please enter a search query")
+            st.warning("Please enter a search query")
         else:
             try:
                 with st.spinner("Searching..."):
@@ -236,7 +224,6 @@ with tab2:
                 else:
                     st.success(f"Found {len(results)} relevant pages")
                     
-                    # Display results
                     for i, result in enumerate(results, 1):
                         with st.container():
                             st.markdown(f"### Result {i}")
@@ -246,19 +233,18 @@ with tab2:
                             col2.markdown(f"**Page:** {result['page_num']}")
                             col3.markdown(f"**Score:** {result['score']:.4f}")
                             
-                            # Show content in expander
-                            with st.expander("📄 View Content", expanded=(i <= 2)):
+                            with st.expander("View Content", expanded=(i <= 2)):
                                 st.markdown(result['text'])
                             
                             st.markdown("---")
             
             except Exception as e:
-                st.error(f"❌ Error during search: {str(e)}")
+                st.error(f"Error during search: {str(e)}")
                 logger.error(f"Search error: {e}")
     
     
     # Tips
-    with st.expander("📝 Search Tips"):
+    with st.expander("Search Tips"):
         st.markdown("""
         - Use natural language queries
         - Be specific about what you're looking for
@@ -266,15 +252,3 @@ with tab2:
         - Try different phrasings if you don't get good results
         - The system uses semantic search, so it understands meaning, not just keywords
         """)
-
-
-# ============================================================================
-# Footer
-# ============================================================================
-
-st.markdown("---")
-st.markdown("""
-<div style='text-align: center'>
-    <p>Built with Streamlit | Powered by Sentence Transformers</p>
-</div>
-""", unsafe_allow_html=True)
