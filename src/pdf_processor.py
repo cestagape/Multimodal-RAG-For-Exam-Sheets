@@ -1,11 +1,4 @@
 
-# ============================================================================
-# FILE: src/pdf_processor.py
-# PURPOSE: PDF extraction and text preprocessing
-# DEPENDENCIES: PyMuPDF (fitz)
-# ============================================================================
-
-
 import logging
 
 from typing import List, Tuple
@@ -19,23 +12,11 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 class PDFProcessor:
-    """
-    Handle PDF extraction and text preprocessing
-    
-    FILE: src/pdf_processor.py
-    PURPOSE: Extract text from PDFs and clean it
-    """
-    
+
     @staticmethod
     def extract_pages(pdf_path: str) -> List[Tuple[int, str]]:
         """
-        Extract text from each page of a PDF
-        
-        METHOD PURPOSE: Read PDF and extract raw text from each page
-        
-        Args:
-            pdf_path: Path to PDF file
-            
+        Read PDF and extract raw text from each page
         Returns:
             List of (page_number, text) tuples
         """
@@ -64,11 +45,6 @@ class PDFProcessor:
     
     @staticmethod
     def preprocess_text(text: str) -> str:
-        """
-        Clean and normalize text
-        
-        METHOD PURPOSE: Remove extra whitespace and normalize text format
-        """
         # Remove excessive whitespace
         text = ' '.join(text.split())
         return text

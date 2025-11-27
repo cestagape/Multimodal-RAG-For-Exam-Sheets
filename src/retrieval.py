@@ -1,10 +1,4 @@
 
-# ============================================================================
-# FILE: src/retrieval.py
-# PURPOSE: Similarity search and ranking
-# DEPENDENCIES: numpy, sklearn
-# ============================================================================
-
 
 from typing import List, Dict
 import numpy as np

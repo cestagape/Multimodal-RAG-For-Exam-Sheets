@@ -1,18 +1,12 @@
 
-# Configuration management and settings
+#  Modify settings here or extend to load from YAML/JSON
 
 
 from pathlib import Path
 
 
 class Config:
-    """
-    Configuration management
-    
-    FILE: src/config.py
-    PURPOSE: Centralize all configuration settings
-    USAGE: Modify settings here or extend to load from YAML/JSON
-    """
+ 
     def __init__(self):
         self.model_name = "all-MiniLM-L6-v2"  # Fast and efficient testing model for Version 1 will switch to intfloat/multilingual-e5-large-v2 for Version 2
         self.embeddings_dir = Path("data/embeddings")

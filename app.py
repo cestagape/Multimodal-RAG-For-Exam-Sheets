@@ -1,17 +1,14 @@
 #http://localhost:8501
 
-from src import PDFRetrievalSystem, Config
+from src import PDFRetrievalSystem
 
 import warnings
 warnings.filterwarnings('ignore', message='.*ScriptRunContext.*')
 
 import streamlit as st
-import os
 import shutil
-from pathlib import Path
 import logging
 
-from src import PDFRetrievalSystem, Config
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
