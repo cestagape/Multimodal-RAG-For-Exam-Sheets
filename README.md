@@ -22,6 +22,9 @@ pip install -r requirements.txt
 # Create data directories
 mkdir -p data/{pdfs,embeddings,metadata}
 
+# run project
+streamlit run app.py
+
 
 
 ### Alternative Models
