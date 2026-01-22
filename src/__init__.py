@@ -1,16 +1,20 @@
 from .config import Config
 from .models import PageMetadata
-from .pdf_processor import PDFProcessor
-from .embeddings import EmbeddingGenerator
-from .storage import EmbeddingStorage
-from .retrieval import RetrievalEngine
+from .processing.pdf_processor import PDFTextProcessor, PDFImageProcessor, PDFTextOCRProcessor
+from .embeddings.text import TextEmbeddingModel
+from .embeddings.multimodal import ColPaliModel
+from .retrieval.storage import EmbeddingStorage
+from .retrieval.retrieval import RetrievalEngine
 from .system import PDFRetrievalSystem
 
 __all__ = [
     'Config',
     'PageMetadata',
-    'PDFProcessor',
-    'EmbeddingGenerator',
+    'PDFTextProcessor',
+    'PDFImageProcessor',
+    'PDFTextOCRProcessor',
+    'TextEmbeddingModel',
+    'ColPaliModel',
     'EmbeddingStorage',
     'RetrievalEngine',
     'PDFRetrievalSystem'

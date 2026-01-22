@@ -1,6 +1,7 @@
 #http://localhost:8501
 
 from src import PDFRetrievalSystem
+from src.evaluator import Evaluator
 
 import warnings
 warnings.filterwarnings('ignore', message='.*ScriptRunContext.*')
@@ -8,7 +9,9 @@ warnings.filterwarnings('ignore', message='.*ScriptRunContext.*')
 import streamlit as st
 import shutil
 import logging
-
+import json
+import pandas as pd
+import altair as alt
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -115,7 +118,7 @@ st.title("📚 PDF Embedding-Based Retrieval System")
 st.markdown("Upload PDFs and search through them using semantic similarity")
 
 # Create tabs
-tab1, tab2 = st.tabs(["📤 Upload PDFs", "🔍 Search"])
+tab1, tab2, tab3 = st.tabs(["📤 Upload PDFs", "🔍 Search", "📊 Evaluation"])
 
 # ============================================================================
 # Tab 1: Upload PDFs
@@ -249,3 +252,148 @@ with tab2:
         - Try different phrasings if you don't get good results
         - The system uses semantic search, so it understands meaning, not just keywords
         """)
+
+# ============================================================================
+# Tab 3: Evaluation
+# ============================================================================
+
+with tab3:
+    st.header("📊 System Evaluation")
+    st.markdown("Compare different models against a ground truth dataset.")
+    
+    # 1. Upload Test Data
+    st.subheader("1. Test Data")
+    test_file = st.file_uploader("Upload Ground Truth JSON", type=['json'], help="Upload a JSON file with queries and relevant pages")
+    
+    # 2. Select Models
+    st.subheader("2. Configuration")
+    available_models = [
+        "sentence-transformers/all-MiniLM-L6-v2",
+        "vidore/colpali-v1.2",
+        "sentence-transformers/all-mpnet-base-v2",
+        "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+    ]
+    
+    selected_models = st.multiselect(
+        "Select Models to Evaluate",
+        options=available_models,
+        default=["sentence-transformers/all-MiniLM-L6-v2"]
+    )
+    
+    ingest_data = st.checkbox(
+        "Re-ingest Documents", 
+        value=False,
+        help="If checked, the system will re-process all PDFs in the data/pdfs folder for each model. This is slow but ensures the index is fresh."
+    )
+    
+    # 3. Run Evaluation
+    if st.button("🚀 Run Evaluation", type="primary"):
+        if not test_file:
+            st.error("Please upload a test data JSON file first.")
+        elif not selected_models:
+            st.error("Please select at least one model.")
+        else:
+            try:
+                # Load test data
+                test_data = json.load(test_file)
+                st.info(f"Loaded {len(test_data)} test cases.")
+                
+                # Initialize Evaluator
+                evaluator = Evaluator(test_data=test_data)
+                
+                # Run comparison
+                with st.spinner("Running evaluation... This may take a while."):
+                    results_df, detailed_results = evaluator.compare_models(selected_models, ingest=ingest_data)
+                
+                st.success("Evaluation Complete!")
+                
+                # Display Results
+                st.subheader("Results Table")
+                st.dataframe(results_df.style.highlight_max(axis=0, color='lightgreen'))
+                
+                # Download CSV
+                csv = results_df.to_csv().encode('utf-8')
+                st.download_button(
+                    "📥 Download Results CSV",
+                    csv,
+                    "evaluation_results.csv",
+                    "text/csv",
+                    key='download-csv'
+                )
+                
+                # Visualization
+                st.subheader("Performance Comparison")
+                
+                # Prepare data for chart
+                chart_data = results_df.reset_index().melt('index', var_name='Metric', value_name='Score')
+                chart_data.rename(columns={'index': 'Model'}, inplace=True)
+                
+                # Bar Chart
+                chart = alt.Chart(chart_data).mark_bar().encode(
+                    x=alt.X('Model', axis=alt.Axis(labelAngle=-45)),
+                    y='Score',
+                    color='Metric',
+                    column='Metric'
+                ).properties(
+                    width=200
+                )
+                
+                st.altair_chart(chart)
+
+                # Detailed Analysis
+                st.markdown("---")
+                st.subheader("📝 Detailed Case Analysis")
+                
+                if test_file:
+                    st.caption(f"Dataset: {test_file.name}")
+
+                # We assume all models ran on the same test data in the same order
+                if selected_models:
+                    # Use the first model to iterate through test cases
+                    first_model_results = detailed_results[selected_models[0]]
+                    
+                    for i, case in enumerate(first_model_results):
+                        query = case['query']
+                        ground_truth = case['ground_truth']
+                        
+                        with st.expander(f"Case {i+1}: {query}", expanded=False):
+                            # Ground Truth Section
+                            st.markdown("#### Expected Results (Ground Truth)")
+                            for gt in ground_truth:
+                                st.markdown(f"- 📄 `{gt['pdf_name']}` (Page {gt['page_num']})")
+                            
+                            st.markdown("#### Model Predictions")
+                            
+                            # Create columns for side-by-side comparison
+                            cols = st.columns(len(selected_models))
+                            
+                            for idx, model_name in enumerate(selected_models):
+                                model_res = detailed_results[model_name][i]
+                                retrieved = model_res['retrieved']
+                                metrics = model_res['metrics']
+                                
+                                with cols[idx]:
+                                    st.markdown(f"**{model_name}**")
+                                    # Color code metrics
+                                    r_color = "green" if metrics['recall'] == 1.0 else "orange" if metrics['recall'] > 0 else "red"
+                                    st.markdown(f"Recall: :{r_color}[{metrics['recall']:.2f}] | MRR: {metrics['mrr']:.2f}")
+                                    
+                                    for r in retrieved:
+                                        # Check if relevant
+                                        is_relevant = any(
+                                            gt['pdf_name'] == r['pdf_name'] and gt['page_num'] == r['page_num'] 
+                                            for gt in ground_truth
+                                        )
+                                        icon = "✅" if is_relevant else "❌"
+                                        
+                                        st.markdown(f"{icon} `{r['pdf_name']}` (p.{r['page_num']})")
+                                        st.caption(f"Score: {r['score']:.4f}")
+                                        
+                                        # Show text snippet if available
+                                        if r.get('text'):
+                                            with st.expander("View Text"):
+                                                st.text(r['text'])
+                
+            except Exception as e:
+                st.error(f"Evaluation failed: {str(e)}")
+                logger.error(f"Evaluation error: {e}")

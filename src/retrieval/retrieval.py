@@ -68,13 +68,49 @@ class RetrievalEngine:
             # Create results
             for idx, score in enumerate(similarities):
                 all_results.append({
-                    'pdf_name': pdf_name,
+                    'pdf_name': metadata[idx].pdf_name,
                     'page_num': metadata[idx].page_num,
                     'score': float(score),
                     'text': metadata[idx].text
                 })
         
         # Sort by score and return top_k
+        all_results.sort(key=lambda x: x['score'], reverse=True)
+        return all_results[:top_k]
+
+    def search_colpali(self, query_embedding: np.ndarray, processor, top_k: int = 5) -> List[Dict]:
+        """
+        Search using ColPali late interaction scoring
+        """
+        import torch
+        all_results = []
+        
+        # Convert query to tensor
+        qs = torch.from_numpy(query_embedding).float()
+        if qs.ndim == 2:
+            qs = qs.unsqueeze(0) # [1, Nq, D]
+            
+        # Search across all PDFs
+        for pdf_name, embeddings in self.pdf_embeddings.items():
+            # Convert doc embeddings to tensor
+            ds = torch.from_numpy(embeddings).float() # [N_pages, N_patches, D]
+            
+            with torch.no_grad():
+                # Score all pages in this PDF
+                # qs: [1, Nq, D], ds: [N_pages, N_patches, D]
+                scores = processor.score_multi_vector(qs, ds)
+                scores = scores.squeeze(0) # [N_pages]
+            
+            metadata = self.pdf_metadata[pdf_name]
+            
+            for idx, score in enumerate(scores):
+                all_results.append({
+                    'pdf_name': metadata[idx].pdf_name,
+                    'page_num': metadata[idx].page_num,
+                    'score': float(score),
+                    'text': metadata[idx].text
+                })
+                
         all_results.sort(key=lambda x: x['score'], reverse=True)
         return all_results[:top_k]
 
