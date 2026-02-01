@@ -7,8 +7,9 @@ from pathlib import Path
 
 class Config:
  
-    def __init__(self):
-        self.model_name = "all-MiniLM-L6-v2"  # Fast and efficient testing model for Version 1 will switch to intfloat/multilingual-e5-large-v2 for Version 2
+    def __init__(self, model_name: str = "sentence-transformers/all-MiniLM-L6-v2", text_extraction_method: str = "pymupdf"):
+        self.model_name = model_name
+        self.text_extraction_method = text_extraction_method
         
         # Base directories
         base_data = Path("data")

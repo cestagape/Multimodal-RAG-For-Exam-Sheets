@@ -12,8 +12,9 @@ class ColPaliModel(EmbeddingModel):
         self.processor = None
 
     def load_model(self):
-        from colpali_engine.models import ColPali, ColPaliProcessor
-        
+        from colpali_engine.models.paligemma_colbert_architecture import ColPali
+        from transformers import AutoProcessor
+
         dtype = torch.bfloat16 if self.device == "cuda" else torch.float32
         
         self.model = ColPali.from_pretrained(
@@ -22,7 +23,7 @@ class ColPaliModel(EmbeddingModel):
         ).eval()
         self.model = self.model.to(self.device)
         
-        self.processor = ColPaliProcessor.from_pretrained(self.model_name)
+        self.processor = AutoProcessor.from_pretrained(self.model_name)
 
     def embed_documents(self, documents: List[Image.Image]) -> np.ndarray:
         """

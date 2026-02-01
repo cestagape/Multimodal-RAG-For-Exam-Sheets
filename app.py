@@ -2,6 +2,8 @@
 
 from src import PDFRetrievalSystem
 from src.evaluator import Evaluator
+from src.model_registry import ModelRegistry
+from src.config import Config
 
 import warnings
 warnings.filterwarnings('ignore', message='.*ScriptRunContext.*')
@@ -12,6 +14,7 @@ import logging
 import json
 import pandas as pd
 import altair as alt
+from pathlib import Path
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -40,19 +43,19 @@ st.markdown("""
     """, unsafe_allow_html=True)
 
 
-@st.cache_resource
-def initialize_system():
-    """Initialize the system once and cache it"""
-    system = PDFRetrievalSystem()
+def initialize_system(model_name=None, extraction_method=None):
+    """Initialize the system"""
+    config = Config(model_name=model_name, text_extraction_method=extraction_method) if model_name else Config()
+    system = PDFRetrievalSystem(config)
     try:
         system.load_all_pdfs()
-        logger.info("Loaded existing PDFs on startup")
+        logger.info(f"Loaded existing PDFs for {config.model_name}")
     except Exception as e:
         logger.warning(f"No existing PDFs to load: {e}")
     return system
 
 
-# Initialize system
+# Initialize system defaut
 if 'system' not in st.session_state:
     st.session_state.system = initialize_system()
 
@@ -87,10 +90,15 @@ with st.sidebar:
     
     st.markdown("---")
     
-    # Model info
-    st.subheader("Model Info")
-    st.text(f"Model: {st.session_state.system.config.model_name}")
-    
+    # Available models info
+    st.subheader("Available Models")
+    for model_name in ModelRegistry.list_models():
+        spec = ModelRegistry.get_model_spec(model_name)
+        active_marker = "✅ " if model_name == st.session_state.system.config.model_name else ""
+        with st.expander(f"{active_marker}{model_name}"):
+            st.markdown(f"**Type:** { 'Multimodal' if spec.is_multimodal else 'Text-based' }")
+            st.caption(spec.description)
+            
     st.markdown("---")
     
     # Delete button
@@ -189,6 +197,70 @@ with tab1:
 
 with tab2:
     st.header("Search Indexed PDFs")
+    
+    # --- Configuration Section ---
+    col_cfg1, col_cfg2 = st.columns(2)
+        
+    with col_cfg1:
+        # Model Selection
+        available_models = ModelRegistry.list_models()
+        # Ensure current model is valid
+        current_model = st.session_state.system.config.model_name
+        if current_model not in available_models:
+             current_model = available_models[0]
+        
+        selected_model = st.selectbox(
+            "Select Model", 
+            available_models,
+            index=available_models.index(current_model),
+            help="Choose the embedding model to use"
+        )
+
+    # Determine if selected model is multimodal
+    try:
+        is_multimodal = ModelRegistry.get_model_spec(selected_model).is_multimodal
+    except:
+        is_multimodal = False
+
+    with col_cfg2:
+        # Text Extraction Selection (Only for text models)
+        extraction_options = ["pymupdf", "tesseract", "rapidocr", "docling"]
+        extraction_labels = {
+            "pymupdf": "Direct Text (Fast)",
+            "tesseract": "Tesseract OCR",
+            "rapidocr": "RapidOCR",
+            "docling":  "Docling"
+        }
+        
+        current_extract = st.session_state.system.config.text_extraction_method
+        if current_extract not in extraction_options:
+            current_extract = extraction_options[0]
+            
+        selected_extraction = st.selectbox(
+            "Text Extraction Method",
+            extraction_options,
+            index=extraction_options.index(current_extract),
+            format_func=lambda x: extraction_labels.get(x, x),
+            disabled=is_multimodal,
+            help="Method to extract text from PDFs (OCR or Direct)"
+        )
+
+    # Automatic System Reload Logic
+    # Check if configuration changed
+    config_changed = (
+        selected_model != st.session_state.system.config.model_name or 
+        (not is_multimodal and selected_extraction != st.session_state.system.config.text_extraction_method)
+    )
+    
+    if config_changed:
+        with st.spinner(f"Switching to {selected_model}..."):
+             # For multimodal, extraction method doesn't matter, but passing it is fine
+             st.session_state.system = initialize_system(
+                model_name=selected_model,
+                extraction_method=selected_extraction
+             )
+             st.rerun()
+
     st.markdown("Enter a query to find the most relevant pages across all indexed documents.")
     
     # Search input
@@ -261,24 +333,61 @@ with tab3:
     st.header("📊 System Evaluation")
     st.markdown("Compare different models against a ground truth dataset.")
     
-    # 1. Upload Test Data
+    # 1. Test Data Selection
     st.subheader("1. Test Data")
-    test_file = st.file_uploader("Upload Ground Truth JSON", type=['json'], help="Upload a JSON file with queries and relevant pages")
+    data_source = st.radio("Data Source", ["Select from repository", "Upload JSON"], horizontal=True)
+    
+    test_data = None
+    dataset_name = None
+    
+    if data_source == "Upload JSON":
+        uploaded_file = st.file_uploader("Upload Ground Truth JSON", type=['json'], help="Upload a JSON file with queries and relevant pages")
+        if uploaded_file:
+            test_data = json.load(uploaded_file)
+            dataset_name = uploaded_file.name
+    else:
+        test_data_dir = Path("data/test_data")
+        if test_data_dir.exists():
+            files = sorted([f.name for f in test_data_dir.glob("*.json")])
+            if files:
+                selected_file = st.selectbox("Select Test Dataset", files)
+                if selected_file:
+                    try:
+                        with open(test_data_dir / selected_file, "r", encoding="utf-8") as f:
+                            test_data = json.load(f)
+                        dataset_name = selected_file
+                    except Exception as e:
+                        st.error(f"Error loading file: {e}")
+            else:
+                st.warning("No JSON files found in data/test_data")
+        else:
+            st.error("data/test_data directory not found")
+            
+    if test_data:
+        st.info(f"Loaded dataset: {dataset_name} ({len(test_data)} cases)")
     
     # 2. Select Models
     st.subheader("2. Configuration")
-    available_models = [
-        "sentence-transformers/all-MiniLM-L6-v2",
-        "vidore/colpali-v1.2",
-        "sentence-transformers/all-mpnet-base-v2",
-        "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
-    ]
     
-    selected_models = st.multiselect(
-        "Select Models to Evaluate",
-        options=available_models,
-        default=["sentence-transformers/all-MiniLM-L6-v2"]
-    )
+    col_eval_conf1, col_eval_conf2 = st.columns(2)
+    
+    with col_eval_conf1:
+        available_models = ModelRegistry.list_models()
+        
+        selected_models = st.multiselect(
+            "Select Models to Evaluate",
+            options=available_models,
+            default=[available_models[0]] if available_models else []
+        )
+        
+    with col_eval_conf2:
+        # Extraction Method for evaluation
+        eval_extraction_method = st.selectbox(
+            "Text Extraction Method (for text models)",
+            options=["pymupdf", "tesseract", "rapidocr", "docling"],
+            index=0,
+            help="This method will be used for all text-based models in the evaluation."
+        )
     
     ingest_data = st.checkbox(
         "Re-ingest Documents", 
@@ -288,22 +397,22 @@ with tab3:
     
     # 3. Run Evaluation
     if st.button("🚀 Run Evaluation", type="primary"):
-        if not test_file:
-            st.error("Please upload a test data JSON file first.")
+        if not test_data:
+            st.error("Please select or upload a test dataset.")
         elif not selected_models:
             st.error("Please select at least one model.")
         else:
             try:
-                # Load test data
-                test_data = json.load(test_file)
-                st.info(f"Loaded {len(test_data)} test cases.")
-                
                 # Initialize Evaluator
                 evaluator = Evaluator(test_data=test_data)
                 
                 # Run comparison
                 with st.spinner("Running evaluation... This may take a while."):
-                    results_df, detailed_results = evaluator.compare_models(selected_models, ingest=ingest_data)
+                    results_df, detailed_results = evaluator.compare_models(
+                        selected_models, 
+                        extraction_method=eval_extraction_method,
+                        ingest=ingest_data
+                    )
                 
                 st.success("Evaluation Complete!")
                 
@@ -344,8 +453,8 @@ with tab3:
                 st.markdown("---")
                 st.subheader("📝 Detailed Case Analysis")
                 
-                if test_file:
-                    st.caption(f"Dataset: {test_file.name}")
+                if dataset_name:
+                    st.caption(f"Dataset: {dataset_name}")
 
                 # We assume all models ran on the same test data in the same order
                 if selected_models:

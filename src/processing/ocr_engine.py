@@ -34,3 +34,14 @@ class SmolDoclingOCR(OCREngine):
     def extract_text(self, image: Image.Image) -> str:
         # Placeholder implementation
         return ""
+
+def get_ocr_engine(name: str) -> OCREngine:
+    if name.lower() == "tesseract":
+        return TesseractOCR()
+    elif name.lower() == "rapidocr":
+        return RapidOCR()
+    elif name.lower() == "docling":
+        return SmolDoclingOCR()
+    else:
+        raise ValueError(f"Unknown OCR engine: {name}")
+

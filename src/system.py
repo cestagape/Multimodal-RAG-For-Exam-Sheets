@@ -8,9 +8,9 @@ from src.config import Config
 from src.models import PageMetadata
 from src.retrieval.storage import EmbeddingStorage
 from src.retrieval.retrieval import RetrievalEngine
-from src.processing.pdf_processor import PDFTextProcessor, PDFImageProcessor
-from src.embeddings.text import TextEmbeddingModel
-from src.embeddings.multimodal import ColPaliModel
+from src.processing.pdf_processor import PDFTextProcessor, PDFImageProcessor, PDFTextOCRProcessor
+from src.processing.ocr_engine import get_ocr_engine
+from src.model_registry import ModelRegistry
 
 logging.basicConfig(
     level=logging.INFO,
@@ -23,15 +23,34 @@ class PDFRetrievalSystem:
     def __init__(self, config: Optional[Config] = None):
         self.config = config or Config()
         
-        # Determine mode based on model name
-        if "colpali" in self.config.model_name.lower():
+        # Get model spec from registry
+        try:
+            self.model_spec = ModelRegistry.get_model_spec(self.config.model_name)
+        except ValueError as e:
+            logger.error(str(e))
+            raise e
+
+        # Determine mode and processor
+        if self.model_spec.is_multimodal:
             self.mode = "multimodal"
             self.processor = PDFImageProcessor()
-            self.embedding_gen = ColPaliModel(self.config.model_name)
         else:
             self.mode = "text"
-            self.processor = PDFTextProcessor()
-            self.embedding_gen = TextEmbeddingModel(self.config.model_name)
+            # Choose text processor based on extraction method
+            method = self.config.text_extraction_method.lower()
+            if method == "pymupdf":
+                self.processor = PDFTextProcessor()
+            else:
+                # Assume OCR
+                try:
+                    ocr_engine = get_ocr_engine(method)
+                    self.processor = PDFTextOCRProcessor(ocr_engine)
+                except Exception as e:
+                    logger.warning(f"Failed to initialize OCR engine '{method}': {e}. Falling back to PyMuPDF.")
+                    self.processor = PDFTextProcessor()
+        
+        # Initialize embedding model
+        self.embedding_gen = self.model_spec.embedding_class(self.config.model_name)
             
         self.storage = EmbeddingStorage(self.config)
         self.retrieval = RetrievalEngine()
