@@ -37,6 +37,16 @@ class RetrievalEngine:
         self.pdf_embeddings[pdf_name] = embeddings
         self.pdf_metadata[pdf_name] = metadata
         logger.info(f"Added {pdf_name} to retrieval index")
+
+    def remove_pdf(self, pdf_name: str) -> None:
+        """
+        Remove a PDF from the search index
+        """
+        if pdf_name in self.pdf_embeddings:
+            del self.pdf_embeddings[pdf_name]
+        if pdf_name in self.pdf_metadata:
+            del self.pdf_metadata[pdf_name]
+        logger.info(f"Removed {pdf_name} from retrieval index")
     
     def search(self, query_embedding: np.ndarray, 
                top_k: int = 5) -> List[Dict]:

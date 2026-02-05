@@ -59,6 +59,9 @@ def initialize_system(model_name=None, extraction_method=None):
 if 'system' not in st.session_state:
     st.session_state.system = initialize_system()
 
+if 'uploader_key' not in st.session_state:
+    st.session_state.uploader_key = 0
+
 
 # ============================================================================
 # Sidebar
@@ -81,10 +84,6 @@ with st.sidebar:
         col1.metric("PDFs", len(indexed_pdfs))
         col2.metric("Pages", total_pages)
         
-        if indexed_pdfs:
-            st.markdown("**Indexed Documents:**")
-            for pdf in indexed_pdfs:
-                st.text(f"• {pdf}")
     except Exception as e:
         st.error(f"Error loading stats: {e}")
     
@@ -92,30 +91,25 @@ with st.sidebar:
     
     # Available models info
     st.subheader("Available Models")
-    for model_name in ModelRegistry.list_models():
+    
+    current_model = st.session_state.system.config.model_name
+    
+    # Multimodal Section
+    st.caption("Multimodal Models")
+    for model_name in ModelRegistry.get_multimodal_models():
         spec = ModelRegistry.get_model_spec(model_name)
-        active_marker = "✅ " if model_name == st.session_state.system.config.model_name else ""
-        with st.expander(f"{active_marker}{model_name}"):
-            st.markdown(f"**Type:** { 'Multimodal' if spec.is_multimodal else 'Text-based' }")
+        active = "✅ " if model_name == current_model else ""
+        with st.expander(f"{active}{model_name}"):
             st.caption(spec.description)
             
-    st.markdown("---")
-    
-    # Delete button
-    if st.button("🗑️ Clear All Data", type="secondary"):
-        try:
-            for dir_path in [st.session_state.system.config.embeddings_dir, 
-                           st.session_state.system.config.metadata_dir]:
-                if dir_path.exists():
-                    shutil.rmtree(dir_path)
-                    dir_path.mkdir(parents=True)
-            
-            st.session_state.system.retrieval.pdf_embeddings.clear()
-            st.session_state.system.retrieval.pdf_metadata.clear()
-            st.success("All data cleared!")
-            st.rerun()
-        except Exception as e:
-            st.error(f"Error: {e}")
+    # Text Section
+    st.write("")
+    st.caption("Text-based Models")
+    for model_name in ModelRegistry.get_text_models():
+        spec = ModelRegistry.get_model_spec(model_name)
+        active = "✅ " if model_name == current_model else ""
+        with st.expander(f"{active}{model_name}"):
+            st.caption(spec.description)
 
 
 # ============================================================================
@@ -126,69 +120,235 @@ st.title("📚 PDF Embedding-Based Retrieval System")
 st.markdown("Upload PDFs and search through them using semantic similarity")
 
 # Create tabs
-tab1, tab2, tab3 = st.tabs(["📤 Upload PDFs", "🔍 Search", "📊 Evaluation"])
+tab1, tab2, tab3 = st.tabs(["� Document Management", "🔍 Search", "📊 Evaluation"])
 
 # ============================================================================
-# Tab 1: Upload PDFs
+# Tab 1: Document Management
 # ============================================================================
 
 with tab1:
-    st.header("Upload and Process PDFs")
-    st.markdown("Upload one or more PDF files to add them to the search index.")
+    st.header("Document Management")
     
+    # 1. Upload Section
+    st.subheader("1. Upload New Documents")
+    st.markdown("Upload PDF files to the library.")
+    
+    if "upload_success" in st.session_state:
+        st.success(st.session_state.upload_success)
+        del st.session_state.upload_success
+
     uploaded_files = st.file_uploader(
         "Choose PDF files",
         type=['pdf'],
         accept_multiple_files=True,
-        help="Select one or more PDF files to process"
+        help="Select one or more PDF files to upload",
+        key=f"uploader_{st.session_state.uploader_key}"
     )
     
     if uploaded_files:
-        st.info(f"📄 {len(uploaded_files)} file(s) selected")
-        
-        if st.button("Process PDFs", type="primary"):
-            progress_bar = st.progress(0)
-            status_text = st.empty()
+        if st.button("Upload to Library", type="primary"):
+            for uploaded_file in uploaded_files:
+                file_path = st.session_state.system.config.pdfs_dir / uploaded_file.name
+                with open(file_path, "wb") as f:
+                    f.write(uploaded_file.getbuffer())
             
-            results = []
-            for i, uploaded_file in enumerate(uploaded_files):
-                try:
-                    status_text.text(f"Processing {uploaded_file.name}...")
-                    
-                    file_path = st.session_state.system.config.pdfs_dir / uploaded_file.name
-                    with open(file_path, "wb") as f:
-                        f.write(uploaded_file.getbuffer())
-                    
-                    st.session_state.system.process_pdf(str(file_path))
-                    results.append(f"Uploaded: {uploaded_file.name}")
-                    
-                except Exception as e:
-                    results.append(f"{uploaded_file.name}: {str(e)}")
-                    logger.error(f"Error processing {uploaded_file.name}: {e}")
-                
-                progress_bar.progress((i + 1) / len(uploaded_files))
-            
-            status_text.empty()
-            progress_bar.empty()
-            
-            st.success("Processing complete!")
-            for result in results:
-                if "uploaded" in result:
-                    st.success(result)
-                else:
-                    st.error(result)
-            
+            st.session_state.upload_success = f"Successfully uploaded {len(uploaded_files)} files."
+            st.session_state.uploader_key += 1
             st.rerun()
+
+    # 2. Managed Documents Section
+    st.markdown("---")
+    st.subheader("2. Library & Processing")
     
-    # Instructions
-    with st.expander("Instructions"):
-        st.markdown("""
-        1. Click **Browse files** to select PDFs
-        2. Select one or more PDF files
-        3. Click **Process PDFs** to add them to the index
-        4. Wait for processing to complete
-        5. Go to the **Search** tab to query your documents
-        """)
+    status_data = st.session_state.system.get_document_status()
+    
+    if not status_data:
+        st.info("No documents found in the system.")
+    else:
+        # --- Bulk Processing Actions ---
+        with st.expander("⚙️ Bulk Processing", expanded=True):
+            # File Selection
+            all_filenames = [d['filename'] for d in status_data]
+            selected_files = st.multiselect("Select Documents to Process", all_filenames)
+            
+            if selected_files:
+                p_col1, p_col2 = st.columns(2)
+                
+                # Text Pipeline
+                with p_col1:
+                    st.markdown("#### Text Pipeline")
+                    text_method = st.selectbox("Extraction Method", 
+                                             ["pymupdf", "tesseract", "rapidocr", "docling"],
+                                             key="bulk_text_method")
+                    
+                    text_models = st.multiselect("Target Text Models", 
+                                               ModelRegistry.get_text_models(),
+                                               default=ModelRegistry.get_text_models()[:1],
+                                               key="bulk_text_models")
+                    
+                    if st.button("Run Text Pipeline"):
+                        progress = st.progress(0)
+                        status_msg = st.empty()
+                        
+                        try:
+                            total_steps = len(selected_files) * (1 + len(text_models)) # Extract + Embed per model
+                            current_step = 0
+                            
+                            for pdf in selected_files:
+                                pdf_path = str(st.session_state.system.config.pdfs_dir / pdf)
+                                
+                                # 1. Extract (Cached)
+                                status_msg.text(f"Extracting text from {pdf} using {text_method}...")
+                                chunks = st.session_state.system.extract_text(pdf_path, text_method)
+                                current_step += 1
+                                progress.progress(current_step / total_steps)
+                                
+                                # 2. Embed
+                                if chunks:
+                                    for model in text_models:
+                                        status_msg.text(f"Generating index for {pdf} with {model}...")
+                                        st.session_state.system.generate_text_index(pdf, chunks, model)
+                                        current_step += 1
+                                        progress.progress(current_step / total_steps)
+                            
+                            st.success("Text pipeline completed successfully!")
+                            st.rerun()
+                            
+                        except Exception as e:
+                            st.error(f"Error in text pipeline: {e}")
+                            logger.error(f"Text pipeline failed: {e}")
+                
+                # Multimodal Pipeline
+                with p_col2:
+                    st.markdown("#### Multimodal Pipeline")
+                    multi_models = st.multiselect("Target Multimodal Models", 
+                                                ModelRegistry.get_multimodal_models(),
+                                                key="bulk_multi_models")
+                    
+                    if st.button("Run Multimodal Pipeline"):
+                        progress = st.progress(0)
+                        status_msg = st.empty()
+                        
+                        try:
+                            total_steps = len(selected_files) * len(multi_models)
+                            current_step = 0
+                            
+                            for pdf in selected_files:
+                                pdf_path = str(st.session_state.system.config.pdfs_dir / pdf)
+                                
+                                for model in multi_models:
+                                    status_msg.text(f"Processing {pdf} with {model}...")
+                                    st.session_state.system.run_multimodal_pipeline(pdf_path, model)
+                                    current_step += 1
+                                    progress.progress(current_step / total_steps)
+                            
+                            st.success("Multimodal pipeline completed successfully!")
+                            st.rerun()
+                            
+                        except Exception as e:
+                            st.error(f"Error in multimodal pipeline: {e}") 
+                            logger.error(f"Multimodal pipeline failed: {e}")
+
+        st.markdown("---")
+        
+        # --- List of Documents Header ---
+        h_col1, h_col2 = st.columns([4, 1])
+        with h_col1:
+            st.markdown("#### Document List")
+        with h_col2:
+            if st.button("🗑️ Clear All", type="secondary", help="Delete ALL documents and data"):
+                st.session_state.confirm_clear_all = True
+        
+        if st.session_state.get('confirm_clear_all', False):
+            st.warning("⚠️ Are you sure you want to delete ALL documents and indices? This cannot be undone.")
+            col_yes, col_no = st.columns(2)
+            with col_yes:
+                if st.button("Yes, Delete Everything", type="primary"):
+                    # Reuse the same logic as the sidebar button or iterate delete_document
+                    try:
+                        import shutil
+                        for dir_path in [st.session_state.system.config.embeddings_dir.parent, 
+                                       st.session_state.system.config.metadata_dir.parent,
+                                       st.session_state.system.config.pdfs_dir]:
+                             # We need to be careful not to delete the root 'data' folder, 
+                             # just contents of pdfs, embeddings, metadata.
+                             # Actually system.delete_document loop is safer but slower.
+                             # Let's use the bulk delete logic similar to the sidebar one
+                             if dir_path.exists():
+                                 # Re-create structure
+                                 shutil.rmtree(dir_path)
+                                 dir_path.mkdir(parents=True)
+                        
+                        # Also clear cache
+                        cache_dir = Path("data/cache")
+                        if cache_dir.exists():
+                             shutil.rmtree(cache_dir)
+                             cache_dir.mkdir(parents=True)
+
+                        st.session_state.system.retrieval.pdf_embeddings.clear()
+                        st.session_state.system.retrieval.pdf_metadata.clear()
+                        
+                        st.session_state.confirm_clear_all = False
+                        st.success("All data cleared!")
+                        st.rerun()
+                    except Exception as e:
+                        st.error(f"Error clearing data: {e}")
+            
+            with col_no:
+                if st.button("Cancel"):
+                     st.session_state.confirm_clear_all = False
+                     st.rerun()
+
+        text_models_list = ModelRegistry.get_text_models()
+        multi_models_list = ModelRegistry.get_multimodal_models()
+        
+        for item in status_data:
+            # Document Box
+            with st.container(border=True):
+                col1, col2 = st.columns([5, 1])
+                
+                with col1:
+                    st.markdown(f"#### 📄 {item['filename']}")
+                    
+                    # Meta info line
+                    stats_parts = [f"**Size:** {item['size_mb']} MB"]
+                    if item['page_count']:
+                        stats_parts.append(f"**Pages:** {item['page_count']}")
+                        
+                    # Quick status summary
+                    idx_count = sum(1 for m in (text_models_list + multi_models_list) if item.get(m))
+                    total_models = len(text_models_list) + len(multi_models_list)
+                    stats_parts.append(f"**Indices:** {idx_count}/{total_models}")
+                    
+                    st.caption(" • ".join(stats_parts))
+
+                with col2:
+                    st.write("") # Spacer
+                    if st.button("🗑️", key=f"del_{item['filename']}", help=f"Delete {item['filename']}"):
+                        st.session_state.system.delete_document(item['filename'])
+                        st.success("Deleted")
+                        st.rerun()
+
+                # Dropdown for details
+                with st.expander("Show Index Details"):
+                    e_col1, e_col2 = st.columns(2)
+                    
+                    with e_col1:
+                        st.markdown("**Multimodal Pipelines**")
+                        for m in multi_models_list:
+                            is_indexed = item.get(m, False)
+                            icon = "✅" if is_indexed else "⚪"
+                            st.markdown(f"{icon} `{m}`")
+                    
+                    with e_col2:
+                        st.markdown("**Text Pipelines**")
+                        for m in text_models_list:
+                            is_indexed = item.get(m, False)
+                            icon = "✅" if is_indexed else "⚪"
+                            st.markdown(f"{icon} `{m}`")
+            
+            # Add small spacing
+            st.write("")
 
 
 # ============================================================================
@@ -201,18 +361,40 @@ with tab2:
     # --- Configuration Section ---
     col_cfg1, col_cfg2 = st.columns(2)
         
+    def format_model_name(name):
+        spec = ModelRegistry.get_model_spec(name)
+        prefix = "[Multi]" if spec.is_multimodal else "[Text] "
+        return f"{prefix} {name}"
+
     with col_cfg1:
         # Model Selection
-        available_models = ModelRegistry.list_models()
+        pipeline_filter = st.radio(
+            "Pipeline Type",
+            ["All", "Text-based", "Multimodal"],
+            horizontal=True,
+            help="Filter models by pipeline type"
+        )
+        
+        all_models = ModelRegistry.list_models()
+        if pipeline_filter == "Text-based":
+            available_models = ModelRegistry.get_text_models()
+        elif pipeline_filter == "Multimodal":
+            available_models = ModelRegistry.get_multimodal_models()
+        else:
+            available_models = all_models
+
         # Ensure current model is valid
         current_model = st.session_state.system.config.model_name
-        if current_model not in available_models:
-             current_model = available_models[0]
+        
+        index = 0
+        if current_model in available_models:
+            index = available_models.index(current_model)
         
         selected_model = st.selectbox(
             "Select Model", 
             available_models,
-            index=available_models.index(current_model),
+            index=index,
+            format_func=format_model_name,
             help="Choose the embedding model to use"
         )
 
@@ -333,6 +515,28 @@ with tab3:
     st.header("📊 System Evaluation")
     st.markdown("Compare different models against a ground truth dataset.")
     
+    # --- Status Overview ---
+    st.info("ℹ️ Evaluation runs on available indices. Ensure you have processed the documents in the Document Management tab first.")
+    
+    status_data = st.session_state.system.get_document_status()
+    if status_data:
+         with st.expander("Current Index Coverage"):
+             all_docs = {d['filename'] for d in status_data}
+             
+             col_cov1, col_cov2 = st.columns(2)
+             
+             with col_cov1:
+                 st.markdown("**Text Models**")
+                 for m in ModelRegistry.get_text_models():
+                     count = sum(1 for d in status_data if d.get(m))
+                     st.text(f"{m}: {count}/{len(all_docs)} docs")
+                     
+             with col_cov2:
+                 st.markdown("**Multimodal Models**")
+                 for m in ModelRegistry.get_multimodal_models():
+                     count = sum(1 for d in status_data if d.get(m))
+                     st.text(f"{m}: {count}/{len(all_docs)} docs")
+
     # 1. Test Data Selection
     st.subheader("1. Test Data")
     data_source = st.radio("Data Source", ["Select from repository", "Upload JSON"], horizontal=True)
@@ -369,30 +573,12 @@ with tab3:
     # 2. Select Models
     st.subheader("2. Configuration")
     
-    col_eval_conf1, col_eval_conf2 = st.columns(2)
+    available_models = ModelRegistry.list_models()
     
-    with col_eval_conf1:
-        available_models = ModelRegistry.list_models()
-        
-        selected_models = st.multiselect(
-            "Select Models to Evaluate",
-            options=available_models,
-            default=[available_models[0]] if available_models else []
-        )
-        
-    with col_eval_conf2:
-        # Extraction Method for evaluation
-        eval_extraction_method = st.selectbox(
-            "Text Extraction Method (for text models)",
-            options=["pymupdf", "tesseract", "rapidocr", "docling"],
-            index=0,
-            help="This method will be used for all text-based models in the evaluation."
-        )
-    
-    ingest_data = st.checkbox(
-        "Re-ingest Documents", 
-        value=False,
-        help="If checked, the system will re-process all PDFs in the data/pdfs folder for each model. This is slow but ensures the index is fresh."
+    selected_models = st.multiselect(
+        "Select Models to Evaluate",
+        options=available_models,
+        default=[available_models[0]] if available_models else []
     )
     
     # 3. Run Evaluation
@@ -407,11 +593,11 @@ with tab3:
                 evaluator = Evaluator(test_data=test_data)
                 
                 # Run comparison
-                with st.spinner("Running evaluation... This may take a while."):
+                with st.spinner("Running evaluation... This uses existing indices."):
                     results_df, detailed_results = evaluator.compare_models(
                         selected_models, 
-                        extraction_method=eval_extraction_method,
-                        ingest=ingest_data
+                        extraction_method="pymupdf", # Not utilized when ingest=False
+                        ingest=False # FORCE FALSE: Use existing indices
                     )
                 
                 st.success("Evaluation Complete!")

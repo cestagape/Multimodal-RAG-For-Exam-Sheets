@@ -10,6 +10,7 @@ from src.retrieval.storage import EmbeddingStorage
 from src.retrieval.retrieval import RetrievalEngine
 from src.processing.pdf_processor import PDFTextProcessor, PDFImageProcessor, PDFTextOCRProcessor
 from src.processing.ocr_engine import get_ocr_engine
+from src.processing.cache import TextCache
 from src.model_registry import ModelRegistry
 
 logging.basicConfig(
@@ -54,7 +55,124 @@ class PDFRetrievalSystem:
             
         self.storage = EmbeddingStorage(self.config)
         self.retrieval = RetrievalEngine()
-    
+        
+        # Initialize Cache
+        base_data = Path("data") # Should match Config logic
+        self.text_cache = TextCache(base_data)
+
+    def extract_text(self, pdf_path: str, method: str) -> List[Dict]:
+        """
+        Extract text from PDF with caching.
+        """
+        pdf_name = Path(pdf_path).name
+        
+        # 1. Check Cache
+        cached_chunks = self.text_cache.load(pdf_name, method)
+        if cached_chunks:
+            logger.info(f"Cache hit for {pdf_name} ({method})")
+            return cached_chunks
+            
+        # 2. Run Extraction
+        logger.info(f"Running extraction for {pdf_name} using {method}")
+        method_key = method.lower()
+        
+        if method_key == "pymupdf":
+            processor = PDFTextProcessor()
+        else:
+            try:
+                ocr_engine = get_ocr_engine(method_key)
+                processor = PDFTextOCRProcessor(ocr_engine)
+            except Exception as e:
+                logger.warning(f"Failed to initialize OCR engine '{method}': {e}. Falling back to PyMuPDF.")
+                processor = PDFTextProcessor()
+                
+        chunks = processor.process(pdf_path)
+        
+        # 3. Save to Cache
+        if chunks:
+            self.text_cache.save(pdf_name, method, chunks)
+            
+        return chunks
+
+    def generate_text_index(self, pdf_name: str, chunks: List[Dict], model_name: str) -> None:
+        """
+        Generate embeddings for a text model using pre-extracted chunks.
+        """
+        logger.info(f"Generating index for {pdf_name} with {model_name}")
+        
+        # Initialize specific model components
+        spec = ModelRegistry.get_model_spec(model_name)
+        embedding_gen = spec.embedding_class(model_name)
+        
+        # Create temp storage config for this model
+        model_config = Config(model_name=model_name)
+        storage = EmbeddingStorage(model_config)
+        
+        # Embed
+        texts = [c["content"] for c in chunks]
+        embeddings = embedding_gen.embed_documents(texts)
+        
+        # Metadata
+        metadata = []
+        for idx, chunk in enumerate(chunks):
+            meta = chunk["metadata"]
+            metadata.append(PageMetadata(
+                pdf_name=pdf_name,
+                page_num=meta["page"],
+                text=chunk["content"],
+                embedding_index=idx
+            ))
+            
+        # Save
+        storage.save(pdf_name, embeddings, metadata)
+        
+        # If this is the currently active model, update the live retrieval index
+        if self.config.model_name == model_name:
+            self.retrieval.add_pdf(pdf_name, embeddings, metadata)
+
+    def run_multimodal_pipeline(self, pdf_path: str, model_name: str) -> None:
+        """
+        Run full multimodal pipeline (Extraction + Embedding)
+        """
+        logger.info(f"Running multimodal pipeline for {pdf_path} with {model_name}")
+        
+        spec = ModelRegistry.get_model_spec(model_name)
+        # Multimodal usually needs the raw PDF or images, so we process from scratch for now
+        # (Image caching could be added later)
+        
+        processor = PDFImageProcessor()
+        embedding_gen = spec.embedding_class(model_name)
+        
+        model_config = Config(model_name=model_name)
+        storage = EmbeddingStorage(model_config)
+        
+        # 1. Extract Images
+        chunks = processor.process(pdf_path)
+        if not chunks:
+            return
+            
+        # 2. Embed
+        # Note: ColPali embeds the images directly
+        images = [c["content"] for c in chunks]
+        embeddings = embedding_gen.embed_documents(images)
+        
+        # 3. Save
+        pdf_name = Path(pdf_path).name
+        metadata = []
+        for idx, chunk in enumerate(chunks):
+            meta = chunk["metadata"]
+            metadata.append(PageMetadata(
+                pdf_name=pdf_name,
+                page_num=meta["page"],
+                text=None, # No text for visual models
+                embedding_index=idx
+            ))
+            
+        storage.save(pdf_name, embeddings, metadata)
+        
+        if self.config.model_name == model_name:
+            self.retrieval.add_pdf(pdf_name, embeddings, metadata)
+
     def process_pdf(self, pdf_path: str) -> None:
         """
         Process a PDF: extract content, generate embeddings, and save
@@ -118,3 +236,95 @@ class PDFRetrievalSystem:
         
         logger.info(f"Found {len(results)} results")
         return results
+
+    def get_document_status(self) -> List[Dict]:
+        """
+        Get status of all documents in the system across all models.
+        """
+        pdfs_dir = self.config.pdfs_dir
+        if not pdfs_dir.exists():
+            return []
+            
+        all_pdfs = sorted([p for p in pdfs_dir.glob("*.pdf")])
+        status_list = []
+        
+        models = ModelRegistry.list_models()
+        
+        for pdf_path in all_pdfs:
+            pdf_name = pdf_path.name
+            
+            # File info
+            try:
+                file_stats = pdf_path.stat()
+                size_mb = file_stats.st_size / (1024 * 1024)
+            except:
+                size_mb = 0
+            
+            status = {
+                "filename": pdf_name,
+                "size_mb": round(size_mb, 2),
+                "page_count": None
+            }
+            
+            # Check for each model
+            for model in models:
+                # Create temp config to get exact path
+                temp_config = Config(model_name=model)
+                safe_name = pdf_path.stem
+                
+                # Check directly if embedding file exists
+                is_indexed = (temp_config.embeddings_dir / f"{safe_name}.npy").exists()
+                status[model] = is_indexed
+                
+                # Try to get page count from metadata if haven't found it yet and index exists
+                if is_indexed and status["page_count"] is None:
+                    meta_path = temp_config.metadata_dir / f"{safe_name}.json"
+                    if meta_path.exists():
+                        try:
+                            with open(meta_path, 'r', encoding='utf-8') as f:
+                                meta = json.load(f)
+                                # Assuming meta is a list of PageMetadata dicts
+                                if meta:
+                                    pages = {m.get('page_num') for m in meta if 'page_num' in m}
+                                    if pages:
+                                        status["page_count"] = max(pages)
+                        except Exception:
+                            pass
+                
+            status_list.append(status)
+            
+        return status_list
+
+    def delete_document(self, filename: str) -> None:
+        """
+        Delete a document globally (source PDF and all indices)
+        """
+        logger.info(f"Deleting document globally: {filename}")
+        
+        # 1. Delete source PDF
+        pdf_path = self.config.pdfs_dir / filename
+        if pdf_path.exists():
+            pdf_path.unlink()
+            
+        # 2. Delete from all model indices
+        models = ModelRegistry.list_models()
+        safe_name = Path(filename).stem
+        
+        for model in models:
+            temp_config = Config(model_name=model)
+            
+            # Delete embeddings
+            emb_path = temp_config.embeddings_dir / f"{safe_name}.npy"
+            if emb_path.exists():
+                emb_path.unlink()
+                
+            # Delete metadata
+            meta_path = temp_config.metadata_dir / f"{safe_name}.json"
+            if meta_path.exists():
+                meta_path.unlink()
+
+        # 3. Remove from current memory if loaded
+        if self.retrieval:
+            # Try removing both full filename and stem to handle inconsistency
+            self.retrieval.remove_pdf(filename) 
+            self.retrieval.remove_pdf(safe_name)
