@@ -25,8 +25,10 @@ class PDFImageProcessor(DocumentProcessor):
 
     def process(self, file_path: str) -> List[Dict[str, Any]]:
         images = []
+        logger.info(f"PDFImageProcessor: Processing {file_path}")
         try:
             doc = fitz.open(file_path)
+            logger.info(f"PDFImageProcessor: Opened {file_path} with {len(doc)} pages")
             for page in doc:
                 pix = page.get_pixmap(dpi=self.dpi)
                 img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
@@ -40,8 +42,9 @@ class PDFImageProcessor(DocumentProcessor):
                     }
                 })
             doc.close()
+            logger.info(f"PDFImageProcessor: Successfully converted {len(images)} pages to images")
         except Exception as e:
-            print(f"Error processing {file_path}: {e}")
+            logger.error(f"Error processing {file_path}: {e}")
         return images
     
 #TODO Align with DocumentProcessor base class? -> return chunks dict
@@ -109,8 +112,10 @@ class PDFTextOCRProcessor(DocumentProcessor):
 
     def process(self, file_path: str) -> List[Dict[str, Any]]:
         chunks = []
+        logger.info(f"PDFTextOCRProcessor: Processing {file_path}")
         try:
             doc = fitz.open(file_path)
+            logger.info(f"PDFTextOCRProcessor: Opened {file_path} with {len(doc)} pages")
             for page in doc:
                 # Convert page to image first for OCR
                 pix = page.get_pixmap(dpi=self.dpi) # DPI might need adjustment for OCR

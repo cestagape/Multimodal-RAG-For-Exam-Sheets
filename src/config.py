@@ -21,6 +21,7 @@ class Config:
         self.metadata_dir = base_data / "metadata" / safe_model_name
         
         self.chunk_size = 512  # Characters per chunk 
+        self.preview_dpi = 100 # Default image quality for previews
         
         # Create directories
         for dir_path in [self.embeddings_dir, self.metadata_dir, self.pdfs_dir]:

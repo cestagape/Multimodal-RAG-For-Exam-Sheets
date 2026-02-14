@@ -35,6 +35,7 @@ class PDFRetrievalSystem:
         if self.model_spec.is_multimodal:
             self.mode = "multimodal"
             self.processor = PDFImageProcessor()
+            logger.info(f"Initialized in multimodal mode with {self.processor.__class__.__name__}")
         else:
             self.mode = "text"
             # Choose text processor based on extraction method
@@ -49,6 +50,7 @@ class PDFRetrievalSystem:
                 except Exception as e:
                     logger.warning(f"Failed to initialize OCR engine '{method}': {e}. Falling back to PyMuPDF.")
                     self.processor = PDFTextProcessor()
+            logger.info(f"Initialized in text mode with {self.processor.__class__.__name__} (method: {method})")
         
         # Initialize embedding model
         self.embedding_gen = self.model_spec.embedding_class(self.config.model_name)
@@ -69,7 +71,7 @@ class PDFRetrievalSystem:
         # 1. Check Cache
         cached_chunks = self.text_cache.load(pdf_name, method)
         if cached_chunks:
-            logger.info(f"Cache hit for {pdf_name} ({method})")
+            logger.info(f"Cache hit for {pdf_name} ({method}). Loaded {len(cached_chunks)} chunks.")
             return cached_chunks
             
         # 2. Run Extraction
@@ -87,6 +89,7 @@ class PDFRetrievalSystem:
                 processor = PDFTextProcessor()
                 
         chunks = processor.process(pdf_path)
+        logger.info(f"Extraction complete for {pdf_name}. Extracted {len(chunks) if chunks else 0} chunks.")
         
         # 3. Save to Cache
         if chunks:
@@ -98,7 +101,7 @@ class PDFRetrievalSystem:
         """
         Generate embeddings for a text model using pre-extracted chunks.
         """
-        logger.info(f"Generating index for {pdf_name} with {model_name}")
+        logger.info(f"Generating index for {pdf_name} with {model_name}. Processing {len(chunks)} chunks.")
         
         # Initialize specific model components
         spec = ModelRegistry.get_model_spec(model_name)
@@ -110,7 +113,9 @@ class PDFRetrievalSystem:
         
         # Embed
         texts = [c["content"] for c in chunks]
+        logger.info(f"Starting embedding generation for {len(texts)} text segments...")
         embeddings = embedding_gen.embed_documents(texts)
+        logger.info(f"Embedding generation complete. Shape: {embeddings.shape if hasattr(embeddings, 'shape') else 'unknown'}")
         
         # Metadata
         metadata = []
@@ -147,14 +152,20 @@ class PDFRetrievalSystem:
         storage = EmbeddingStorage(model_config)
         
         # 1. Extract Images
+        logger.info(f"Extracting images from {pdf_path}...")
         chunks = processor.process(pdf_path)
         if not chunks:
+            logger.warning(f"No content extracted from {pdf_path}")
             return
+        
+        logger.info(f"Extracted {len(chunks)} images.")
             
         # 2. Embed
         # Note: ColPali embeds the images directly
         images = [c["content"] for c in chunks]
+        logger.info(f"Generating image embeddings for {len(images)} images...")
         embeddings = embedding_gen.embed_documents(images)
+        logger.info(f"Image embedding complete.")
         
         # 3. Save
         pdf_name = Path(pdf_path).name
@@ -186,9 +197,13 @@ class PDFRetrievalSystem:
             logger.warning(f"No content found in {pdf_path}")
             return
 
+        logger.info(f"Extracted {len(chunks)} chunks/pages.")
+
         # 2. Embed
         contents = [chunk["content"] for chunk in chunks]
+        logger.info(f"Generating embeddings for {len(contents)} items...")
         embeddings = self.embedding_gen.embed_documents(contents)
+        logger.info(f"Embeddings generated.")
         
         # 3. Prepare Metadata
         pdf_name = Path(pdf_path).name
@@ -225,13 +240,15 @@ class PDFRetrievalSystem:
             self.retrieval.add_pdf(pdf_name, embeddings, metadata)
     
     def search(self, query: str, top_k: int = 5) -> List[Dict]:
-        logger.info(f"Searching for: {query}")
+        logger.info(f"Searching for: '{query}' (Mode: {self.mode}, Top-K: {top_k})")
         
         query_embedding = self.embedding_gen.embed_query(query)
         
         if self.mode == "multimodal":
+            logger.info("Performing multimodal search (ColPali)...")
             results = self.retrieval.search_colpali(query_embedding, self.embedding_gen.processor, top_k)
         else:
+            logger.info("Performing separate dense search...")
             results = self.retrieval.search(query_embedding, top_k)
         
         logger.info(f"Found {len(results)} results")
