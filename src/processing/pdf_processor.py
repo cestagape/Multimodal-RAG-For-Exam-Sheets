@@ -20,7 +20,8 @@ class PDFImageProcessor(DocumentProcessor):
     Processes PDFs into images (one per page).
     Suitable for multimodal models like ColPali.
     """
-    def __init__(self, dpi: int = 300):
+    def __init__(self, dpi: int = 150):
+        # 150 DPI is sufficient for ColPali's 448x448 input and much faster/lighter than 300
         self.dpi = dpi
 
     def process(self, file_path: str) -> List[Dict[str, Any]]:

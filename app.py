@@ -360,14 +360,17 @@ def render_management():
     # System Stats
     try:
         if hasattr(st.session_state.system, 'storage'):
-            indexed_pdfs = st.session_state.system.storage.get_all_pdfs()
-            total_pages = sum(
-                len(st.session_state.system.retrieval.pdf_metadata.get(pdf, []))
-                for pdf in indexed_pdfs
-            )
+            # Count actual PDF files in the pdfs directory
+            pdf_files = list(st.session_state.system.config.pdfs_dir.glob("*.pdf"))
+            
+            # Use indexed metadata for page count (only reflects what's loaded)
+            total_pages = 0
+            if hasattr(st.session_state.system.retrieval, 'pdf_metadata'):
+                 # It's safer to sum all values in the dict, as get_all_pdfs might filter by model
+                 total_pages = sum(len(pages) for pages in st.session_state.system.retrieval.pdf_metadata.values())
             
             col1, col2 = st.columns(2)
-            col1.metric("PDFs", len(indexed_pdfs))
+            col1.metric("PDFs", len(pdf_files))
             col2.metric("Pages", total_pages)
             
     except Exception as e:
@@ -581,45 +584,131 @@ def render_management():
 # -----------------------------------------------------------------------------
 def render_evaluation():
     st.header("📊 Evaluation Dashboard")
-    st.info("Compare model performance specific to your documents.")
     
-    # 1. Test Data
-    st.subheader("1. Test Dataset")
-    data_source = st.radio("Source", ["Repository", "Upload"], horizontal=True)
+    # Create two columns for configuration
+    col1, col2 = st.columns(2)
+    
     test_data = None
+    dataset_name = "Custom Upload"
     
-    if data_source == "Upload":
-        uf = st.file_uploader("Upload JSON", type=['json'])
-        if uf: test_data = json.load(uf)
-    else:
-        td_dir = Path("data/test_data")
-        if td_dir.exists():
-            files = sorted([f.name for f in td_dir.glob("*.json")])
-            sel = st.selectbox("Select File", files) if files else None
-            if sel:
-                with open(td_dir / sel, encoding="utf-8") as f: test_data = json.load(f)
+    # Left Column: Test Dataset
+    with col1:
+        st.subheader("Test Dataset")
+        data_source = st.radio("Source", ["Repository", "Upload"], horizontal=True)
+        
+        if data_source == "Upload":
+            uf = st.file_uploader("Upload JSON", type=['json'])
+            if uf: 
+                test_data = json.load(uf)
+                dataset_name = uf.name
+        else:
+            td_dir = Path("data/test_data")
+            if td_dir.exists():
+                files = sorted([f.name for f in td_dir.glob("*.json")])
+                sel = st.selectbox("Select File", files) if files else None
+                if sel:
+                    with open(td_dir / sel, encoding="utf-8") as f: test_data = json.load(f)
+                    dataset_name = sel
     
-    # 2. Benchmark
-    st.subheader("2. Run Benchmark")
-    target_models = st.multiselect("Models to Benchmark", ModelRegistry.list_models())
+    # Right Column: Benchmark Config
+    with col2:
+        st.subheader("Run Benchmark")
+        target_models = st.multiselect("Models to Benchmark", ModelRegistry.list_models())
+        
+        st.write("") # Spacer
+        run_btn = st.button("Start Benchmark", type="primary", disabled=not (test_data and target_models))
     
-    if st.button("Start Benchmark", type="primary", disabled=not (test_data and target_models)):
+    st.markdown("---")
+
+    if run_btn:
         evaluator = Evaluator(test_data=test_data)
         with st.spinner("Benchmarking..."):
             try:
                 # Force ingest=False to use existing indices
-                results_df, details = evaluator.compare_models(target_models, ingest=False)
-                st.dataframe(results_df.style.highlight_max(axis=0, color='lightgreen'))
+                results_df, detailed_results = evaluator.compare_models(target_models, ingest=False)
+
+                # Create columns for Table and Graph
+                res_col1, res_col2 = st.columns(2)
                 
-                # Chart
-                chart_data = results_df.reset_index().melt('index', var_name='Metric', value_name='Score')
-                chart = alt.Chart(chart_data).mark_bar().encode(
-                    x='index', y='Score', color='Metric', column='Metric'
-                )
-                st.altair_chart(chart)
+                with res_col1:
+                    st.subheader("Results Table")
+                    st.dataframe(results_df.style.highlight_max(axis=0, color='lightgreen'), use_container_width=True)
+                
+                with res_col2:
+                    st.subheader("Performance Chart")
+                    # Chart
+                    chart_data = results_df.reset_index().melt('index', var_name='Metric', value_name='Score')
+                    
+                    # Standard grouped bar chart using xOffset (visual grouping without faceting)
+                    # This scales much better in limited width columns
+                    chart = alt.Chart(chart_data).mark_bar().encode(
+                        x=alt.X('index', axis=alt.Axis(title=None, labelAngle=-45)),
+                        y=alt.Y('Score', scale=alt.Scale(domain=[0, 1])),
+                        color='Metric',
+                        xOffset='Metric', # Groups bars side-by-side within the model category
+                        tooltip=['index', 'Metric', 'Score']
+                    )
+                    st.altair_chart(chart, use_container_width=True)
+                
+                # Detailed Analysis
+                st.markdown("---")
+                st.subheader("📝 Detailed Case Analysis")
+                
+                if dataset_name:
+                    st.caption(f"Dataset: {dataset_name}")
+
+                # Use the first model to iterate through test cases
+                if target_models:
+                    first_model_name = target_models[0]
+                    # The compare_models return format might key by model name if using the logic from app copy
+                    # Let's verify `detailed_results` structure. 
+                    # In app copy: detailed_results[model_name] is a list of results
+                    
+                    first_model_results = detailed_results[first_model_name]
+                    
+                    for i, case in enumerate(first_model_results):
+                        query = case['query']
+                        ground_truth = case['ground_truth']
+                        
+                        with st.expander(f"Case {i+1}: {query}", expanded=False):
+                            st.markdown("#### Expected Results (Ground Truth)")
+                            for gt in ground_truth:
+                                page_info = f"(Page {gt['page_num']})" if 'page_num' in gt else ""
+                                st.markdown(f"- 📄 `{gt['pdf_name']}` {page_info}")
+                            
+                            st.markdown("#### Model Predictions")
+                            
+                            # Create columns for side-by-side comparison
+                            cols = st.columns(len(target_models))
+                            
+                            for idx, model_name in enumerate(target_models):
+                                model_res = detailed_results[model_name][i]
+                                retrieved = model_res['retrieved']
+                                metrics = model_res['metrics']
+                                
+                                with cols[idx]:
+                                    st.markdown(f"**{model_name}**")
+                                    # Color code metrics
+                                    r_val = metrics.get('recall', 0)
+                                    mrr_val = metrics.get('mrr', 0)
+                                    r_color = "green" if r_val == 1.0 else "orange" if r_val > 0 else "red"
+                                    st.markdown(f"Recall: :{r_color}[{r_val:.2f}] | MRR: {mrr_val:.2f}")
+                                    
+                                    for r in retrieved:
+                                        # Check if relevant
+                                        is_relevant = any(
+                                            gt['pdf_name'] == r['pdf_name'] and 
+                                            gt.get('page_num') == r.get('page_num') 
+                                            for gt in ground_truth
+                                        )
+                                        icon = "✅" if is_relevant else "❌"
+                                        
+                                        st.markdown(f"{icon} `{r['pdf_name']}` (p.{r['page_num']})")
+                                        st.caption(f"Score: {r['score']:.4f}")
                 
             except Exception as e:
                 st.error(f"Benchmark failed: {e}")
+                logger.error(f"Benchmark error: {e}", exc_info=True)
 
 # -----------------------------------------------------------------------------
 # Main Router

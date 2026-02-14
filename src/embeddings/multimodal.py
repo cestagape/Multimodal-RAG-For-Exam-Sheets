@@ -3,6 +3,7 @@ from PIL import Image
 from typing import List, Union, Any
 import numpy as np
 import logging
+import gc
 from .base import EmbeddingModel
 
 logger = logging.getLogger(__name__)
@@ -51,7 +52,7 @@ class ColPaliModel(EmbeddingModel):
             self.load_model()
             
         embeddings_list = []
-        batch_size = 2 # Conservative batch size to prevent OOM/Hang on CPU
+        batch_size = 1 # Minimum batch size for safety on limited hardware
         
         logger.info(f"Embedding {len(documents)} images with batch size {batch_size}")
 
@@ -74,6 +75,13 @@ class ColPaliModel(EmbeddingModel):
                 
                 # Move to CPU and convert to numpy
                 embeddings_list.append(image_embeddings.cpu().float().numpy())
+                
+                # Explicit memory cleanup
+                del batch_images
+                del image_embeddings
+                if self.device == "cuda":
+                    torch.cuda.empty_cache()
+                gc.collect()
 
         if embeddings_list:
             return np.concatenate(embeddings_list, axis=0)
