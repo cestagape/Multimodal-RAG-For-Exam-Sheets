@@ -2,9 +2,11 @@
 import logging
 
 from .base import DocumentProcessor
+from .vlm_extractor import VLMTextExtractor
+from .nougat_extractor import NougatTextExtractor
 
 from PIL import Image
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Tuple, Optional
 import fitz  # PyMuPDF
 
 
@@ -122,7 +124,7 @@ class PDFTextOCRProcessor(DocumentProcessor):
                 pix = page.get_pixmap(dpi=self.dpi) # DPI might need adjustment for OCR
                 img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
                 text = self.ocr_engine.extract_text(img)
-                
+
                 chunks.append({
                     "content": text,
                     "type": "text",
@@ -134,4 +136,198 @@ class PDFTextOCRProcessor(DocumentProcessor):
             doc.close()
         except Exception as e:
             print(f"Error processing {file_path}: {e}")
+        return chunks
+
+
+class PDFVLMTextProcessor(DocumentProcessor):
+    """
+    Processes PDFs into text chunks using VLM-based text extraction.
+
+    This processor combines PDFImageProcessor's image extraction with
+    VLMTextExtractor's text extraction capabilities. It converts PDF pages
+    to images and then uses a Vision-Language Model (Qwen2.5-VL) to extract
+    text from those images.
+
+    The extracted text can then be embedded using standard text embedding models,
+    providing an alternative to direct PDF text extraction or OCR.
+    """
+
+    def __init__(
+        self,
+        model_name: str = "Qwen/Qwen2.5-VL-3B-Instruct",
+        dpi: int = 300,
+        batch_size: int = 1,
+        device: Optional[str] = None
+    ):
+        """
+        Initialize PDFVLMTextProcessor.
+
+        Args:
+            model_name: HuggingFace model identifier for Qwen2.5-VL
+            dpi: Resolution for PDF to image conversion
+            batch_size: Number of pages to process in each batch
+            device: Computing device ('cuda' or 'cpu'). Auto-detected if None.
+        """
+        self.dpi = dpi
+        self.batch_size = batch_size
+        self.vlm_extractor = VLMTextExtractor(model_name=model_name, device=device)
+        logger.info(f"PDFVLMTextProcessor initialized with {model_name} at {dpi} DPI")
+
+    def process(self, file_path: str) -> List[Dict[str, Any]]:
+        """
+        Process a PDF by extracting images and then extracting text using VLM.
+
+        Args:
+            file_path: Path to the PDF file to process
+
+        Returns:
+            List of chunks, each containing:
+                - content: Extracted text (str)
+                - type: "text"
+                - metadata: dict with source and page number
+        """
+        chunks = []
+
+        try:
+            logger.info(f"Processing PDF with VLM: {file_path}")
+            doc = fitz.open(file_path)
+
+            # Convert all pages to images first
+            images = []
+            page_numbers = []
+
+            for page in doc:
+                pix = page.get_pixmap(dpi=self.dpi)
+                img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
+                images.append(img)
+                page_numbers.append(page.number + 1)
+
+            doc.close()
+            logger.info(f"Converted {len(images)} pages to images")
+
+            # Extract text from all images using VLM in batches
+            extracted_texts = self.vlm_extractor.extract_text_batch(
+                images,
+                batch_size=self.batch_size
+            )
+
+            # Create chunks with extracted text
+            for page_num, text in zip(page_numbers, extracted_texts):
+                # Preprocess text (remove excessive whitespace)
+                text = ' '.join(text.split())
+
+                if text:  # Only include non-empty pages
+                    chunks.append({
+                        "content": text,
+                        "type": "text",
+                        "metadata": {
+                            "source": file_path,
+                            "page": page_num
+                        }
+                    })
+                else:
+                    logger.warning(f"Page {page_num} in {file_path} produced empty text")
+
+            logger.info(f"Extracted text from {len(chunks)} pages using VLM")
+
+        except Exception as e:
+            logger.error(f"Error processing {file_path} with VLM: {e}")
+            raise
+
+        return chunks
+
+
+class PDFNougatTextProcessor(DocumentProcessor):
+    """
+    Processes PDFs into text chunks using Nougat-based text extraction.
+
+    This processor is optimized for scientific documents and academic papers.
+    It combines PDF-to-image conversion with Nougat's specialized OCR for
+    scientific content, including mathematical equations and LaTeX formatting.
+
+    The extracted text can then be embedded using standard text embedding models.
+    """
+
+    def __init__(
+        self,
+        model_name: str = "facebook/nougat-small",
+        dpi: int = 150,
+        batch_size: int = 1,
+        device: Optional[str] = None
+    ):
+        """
+        Initialize PDFNougatTextProcessor.
+
+        Args:
+            model_name: HuggingFace model identifier for Nougat
+            dpi: Resolution for PDF to image conversion (150-200 recommended for Nougat)
+            batch_size: Number of pages to process in each batch (1 recommended for memory safety)
+            device: Computing device ('cuda' or 'cpu'). Auto-detected if None.
+        """
+        self.dpi = dpi
+        self.batch_size = batch_size
+        self.nougat_extractor = NougatTextExtractor(model_name=model_name, device=device)
+        logger.info(f"PDFNougatTextProcessor initialized with {model_name} at {dpi} DPI")
+
+    def process(self, file_path: str) -> List[Dict[str, Any]]:
+        """
+        Process a PDF by extracting images and then extracting text using Nougat.
+
+        Args:
+            file_path: Path to the PDF file to process
+
+        Returns:
+            List of chunks, each containing:
+                - content: Extracted text (str, markdown/LaTeX format)
+                - type: "text"
+                - metadata: dict with source and page number
+        """
+        chunks = []
+
+        try:
+            logger.info(f"Processing PDF with Nougat: {file_path}")
+            doc = fitz.open(file_path)
+
+            # Convert all pages to images first
+            images = []
+            page_numbers = []
+
+            for page in doc:
+                pix = page.get_pixmap(dpi=self.dpi)
+                img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
+                images.append(img)
+                page_numbers.append(page.number + 1)
+
+            doc.close()
+            logger.info(f"Converted {len(images)} pages to images")
+
+            # Extract text from all images using Nougat in batches
+            extracted_texts = self.nougat_extractor.extract_text_batch(
+                images,
+                batch_size=self.batch_size
+            )
+
+            # Create chunks with extracted text
+            for page_num, text in zip(page_numbers, extracted_texts):
+                # Preprocess text (remove excessive whitespace)
+                text = ' '.join(text.split())
+
+                if text:  # Only include non-empty pages
+                    chunks.append({
+                        "content": text,
+                        "type": "text",
+                        "metadata": {
+                            "source": file_path,
+                            "page": page_num
+                        }
+                    })
+                else:
+                    logger.warning(f"Page {page_num} in {file_path} produced empty text")
+
+            logger.info(f"Extracted text from {len(chunks)} pages using Nougat")
+
+        except Exception as e:
+            logger.error(f"Error processing {file_path} with Nougat: {e}")
+            raise
+
         return chunks

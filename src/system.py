@@ -1,5 +1,6 @@
 
 
+import json
 import logging
 from pathlib import Path
 from typing import List, Dict, Optional
@@ -8,10 +9,12 @@ from src.config import Config
 from src.models import PageMetadata
 from src.retrieval.storage import EmbeddingStorage
 from src.retrieval.retrieval import RetrievalEngine
-from src.processing.pdf_processor import PDFTextProcessor, PDFImageProcessor, PDFTextOCRProcessor
+from src.processing.pdf_processor import PDFTextProcessor, PDFImageProcessor, PDFTextOCRProcessor, PDFVLMTextProcessor, PDFNougatTextProcessor
 from src.processing.ocr_engine import get_ocr_engine
 from src.processing.cache import TextCache
 from src.model_registry import ModelRegistry
+from src.embeddings.text import TextEmbeddingModel
+from src.embeddings.multimodal import ColPaliModel
 
 logging.basicConfig(
     level=logging.INFO,
@@ -20,42 +23,60 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 class PDFRetrievalSystem:
-    
+
     def __init__(self, config: Optional[Config] = None):
         self.config = config or Config()
+        logger.info(f"Model name: {self.config.model_name}")
         
-        # Get model spec from registry
-        try:
-            self.model_spec = ModelRegistry.get_model_spec(self.config.model_name)
-        except ValueError as e:
-            logger.error(str(e))
-            raise e
-
-        # Determine mode and processor
-        if self.model_spec.is_multimodal:
+        # Determine mode based on model name
+        if "colpali" in self.config.model_name.lower():
+            # ColPali: Multimodal embeddings (images directly)
             self.mode = "multimodal"
             dpi = self.config.dpi if self.config.dpi else 150
             self.processor = PDFImageProcessor(dpi=dpi)
+            self.embedding_gen = ColPaliModel(self.config.model_name)
             logger.info(f"Initialized in multimodal mode with {self.processor.__class__.__name__} (DPI: {dpi})")
+        elif "nougat" in self.config.model_name.lower():
+            # Nougat text extraction: Nougat extracts text from images, then text embeddings
+            self.mode = "nougat_text"
+            # Expected format: "facebook/nougat-small+all-MiniLM-L6-v2" or just "facebook/nougat-small"
+            if "+" in self.config.model_name:
+                nougat_model, text_model = self.config.model_name.split("+", 1)
+            else:
+                nougat_model = self.config.model_name
+                text_model = self.config.default_text_embedding_model
+            self.processor = PDFNougatTextProcessor(model_name=nougat_model)
+            self.embedding_gen = TextEmbeddingModel(text_model)
+            logger.info(f"Nougat text extraction mode: {nougat_model} + {text_model}")
+        elif "qwen" in self.config.model_name.lower() and "vl" in self.config.model_name.lower():
+            # VLM text extraction: VLM extracts text from images, then text embeddings
+            self.mode = "vlm_text"
+            # Expected format: "Qwen/Qwen2.5-VL-3B-Instruct+all-MiniLM-L6-v2" or just the VLM model
+            if "+" in self.config.model_name:
+                vlm_model, text_model = self.config.model_name.split("+", 1)
+            else:
+                vlm_model = self.config.model_name
+                text_model = self.config.default_text_embedding_model
+            self.processor = PDFVLMTextProcessor(model_name=vlm_model)
+            self.embedding_gen = TextEmbeddingModel(text_model)
+            logger.info(f"VLM text extraction mode: {vlm_model} + {text_model}")
         else:
+            # Standard text extraction: Direct PDF text extraction or OCR
             self.mode = "text"
-            # Choose text processor based on extraction method
             method = self.config.text_extraction_method.lower()
             if method == "pymupdf":
                 self.processor = PDFTextProcessor()
             else:
-                # Assume OCR
                 try:
                     ocr_engine = get_ocr_engine(method)
                     self.processor = PDFTextOCRProcessor(ocr_engine)
                 except Exception as e:
                     logger.warning(f"Failed to initialize OCR engine '{method}': {e}. Falling back to PyMuPDF.")
                     self.processor = PDFTextProcessor()
+            self.embedding_gen = TextEmbeddingModel(self.config.model_name)
             logger.info(f"Initialized in text mode with {self.processor.__class__.__name__} (method: {method})")
-        
-        # Initialize embedding model
-        self.embedding_gen = self.model_spec.embedding_class(self.config.model_name)
-            
+
+
         self.storage = EmbeddingStorage(self.config)
         self.retrieval = RetrievalEngine()
         
@@ -211,9 +232,9 @@ class PDFRetrievalSystem:
         metadata = []
         for idx, chunk in enumerate(chunks):
             meta = chunk["metadata"]
-            # Handle text field: if content is text, use it; if image, None
-            text_content = chunk["content"] if self.mode == "text" else None
-            
+            # Handle text field: if content is text (text, vlm_text, or nougat_text mode), use it; if image (multimodal), None
+            text_content = chunk["content"] if self.mode in ["text", "vlm_text", "nougat_text"] else None
+
             metadata.append(PageMetadata(
                 pdf_name=pdf_name,
                 page_num=meta["page"],
@@ -242,16 +263,16 @@ class PDFRetrievalSystem:
     
     def search(self, query: str, top_k: int = 5) -> List[Dict]:
         logger.info(f"Searching for: '{query}' (Mode: {self.mode}, Top-K: {top_k})")
-        
+
         query_embedding = self.embedding_gen.embed_query(query)
-        
+
         if self.mode == "multimodal":
-            logger.info("Performing multimodal search (ColPali)...")
+            # ColPali uses late-interaction scoring
             results = self.retrieval.search_colpali(query_embedding, self.embedding_gen.processor, top_k)
         else:
-            logger.info("Performing separate dense search...")
+            # "text", "vlm_text", and "nougat_text" modes use standard cosine similarity
             results = self.retrieval.search(query_embedding, top_k)
-        
+
         logger.info(f"Found {len(results)} results")
         return results
 

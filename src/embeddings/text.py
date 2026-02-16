@@ -3,6 +3,14 @@ import torch
 import numpy as np
 import logging
 from .base import EmbeddingModel
+import logging
+
+
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
+logger = logging.getLogger(__name__)
 
 logger = logging.getLogger(__name__)
 
@@ -30,7 +38,7 @@ class TextEmbeddingModel(EmbeddingModel):
         """
         if self.model is None:
             self.load_model()
-        
+        logger.info(f"Embedding {len(documents)} documents using {self.model_name}")
         embeddings = self.model.encode(documents, convert_to_numpy=True, normalize_embeddings=True)
         return embeddings
 

@@ -15,9 +15,11 @@ Pillow>=10.0.0
 transformers>=4.36.0
 accelerate>=0.25.0
 einops>=0.7.0
+bitsandbytes>=0.41.0
 
 # Multimodal
 colpali-engine>=0.2.0
+qwen-vl-utils>=0.0.8
 
 # OCR
 pytesseract>=0.3.10

@@ -117,7 +117,7 @@ class RetrievalEngine:
         # Sort results by score descending
         # Using full argsort is robust and fast enough for typical library sizes
         sorted_indices = np.argsort(similarities)[::-1][:top_k]
-            
+
         results = []
         for idx in sorted_indices:
             meta = self._global_metadata[idx]
@@ -127,7 +127,7 @@ class RetrievalEngine:
                 'score': float(similarities[idx]),
                 'text': meta.text
             })
-            
+
         return results
 
     def search_colpali(self, query_embedding: np.ndarray, processor, top_k: int = 5) -> List[Dict]:
