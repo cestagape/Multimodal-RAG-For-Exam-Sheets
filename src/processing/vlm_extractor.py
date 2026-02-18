@@ -72,6 +72,7 @@ class VLMTextExtractor:
                     bnb_4bit_quant_type="nf4",
                     bnb_4bit_compute_dtype=torch.float16,
                     bnb_4bit_use_double_quant=True,
+                    llm_int8_enable_fp32_cpu_offload=True,
                 )
 
                 self.model = Qwen2_5_VLForConditionalGeneration.from_pretrained(
@@ -79,6 +80,7 @@ class VLMTextExtractor:
                     torch_dtype=torch.float16,
                     device_map="auto",
                     quantization_config=bnb_config,
+                    max_memory={0: "4GiB", "cpu": "8GiB"},
                 )
             else:
                 self.model = Qwen2_5_VLForConditionalGeneration.from_pretrained(
@@ -174,14 +176,14 @@ class VLMTextExtractor:
             with torch.no_grad():
                 generated_ids = self.model.generate(
                     **inputs,
-                    max_new_tokens=256,
+                    max_new_tokens=1024,
                     do_sample=False  # Deterministic for consistent results
                 )
 
             # Trim input tokens and decode
             generated_ids_trimmed = [
                 out_ids[len(in_ids):]
-                for in_ids, out_ids in zip(inputs.input_ids, generated_ids)
+                for in_ids, out_ids in zip(inputs["input_ids"], generated_ids)
             ]
 
             extracted_text = self.processor.batch_decode(

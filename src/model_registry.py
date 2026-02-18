@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Type, Optional, List, Dict
 from src.embeddings.base import EmbeddingModel
 from src.embeddings.text import TextEmbeddingModel
@@ -10,9 +10,11 @@ class ModelSpec:
     is_multimodal: bool
     embedding_class: Type[EmbeddingModel]
     description: str
+    is_vlm: bool = False
 
 class ModelRegistry:
     _REGISTRY: Dict[str, ModelSpec] = {
+        # --- Text embedding models ---
         "sentence-transformers/all-MiniLM-L6-v2": ModelSpec(
             model_id="sentence-transformers/all-MiniLM-L6-v2",
             is_multimodal=False,
@@ -31,12 +33,28 @@ class ModelRegistry:
             embedding_class=TextEmbeddingModel,
             description="Multilingual text embedding model"
         ),
+        # --- Multimodal model ---
         "vidore/colpali-v1.2": ModelSpec(
             model_id="vidore/colpali-v1.2",
             is_multimodal=True,
             embedding_class=ColPaliModel,
             description="Multimodal visual-language model"
-        )
+        ),
+        # --- VLM text extraction models ---
+        "Qwen/Qwen2.5-VL-3B-Instruct+BAAI/bge-large-en-v1.5": ModelSpec(
+            model_id="Qwen/Qwen2.5-VL-3B-Instruct+BAAI/bge-large-en-v1.5",
+            is_multimodal=False,
+            is_vlm=True,
+            embedding_class=TextEmbeddingModel,
+            description="Qwen VLM text extraction + BGE-Large embeddings"
+        ),
+        "facebook/nougat-small+BAAI/bge-large-en-v1.5": ModelSpec(
+            model_id="facebook/nougat-small+BAAI/bge-large-en-v1.5",
+            is_multimodal=False,
+            is_vlm=True,
+            embedding_class=TextEmbeddingModel,
+            description="Nougat scientific doc extraction + BGE-Large embeddings"
+        ),
     }
 
     @classmethod
@@ -55,4 +73,8 @@ class ModelRegistry:
 
     @classmethod
     def get_text_models(cls) -> List[str]:
-         return [k for k, v in cls._REGISTRY.items() if not v.is_multimodal]
+         return [k for k, v in cls._REGISTRY.items() if not v.is_multimodal and not v.is_vlm]
+
+    @classmethod
+    def get_vlm_models(cls) -> List[str]:
+        return [k for k, v in cls._REGISTRY.items() if v.is_vlm]

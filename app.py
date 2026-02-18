@@ -436,7 +436,7 @@ def render_management():
             
             if selected_files:
                 # Compact Tab layout for pipelines to save space
-                p_tab1, p_tab2 = st.tabs(["🅰️ Text", "🖼️ Multimodal"])
+                p_tab1, p_tab2, p_tab3 = st.tabs(["🅰️ Text", "🖼️ Multimodal", "🔬 VLM"])
                 
                 with p_tab1:
                     text_method = st.selectbox("Method", ["pymupdf", "tesseract", "rapidocr", "docling"], key="bulk_text_method")
@@ -483,6 +483,29 @@ def render_management():
                                     for model in multi_models:
                                         status_msg.text(f"Processing {pdf}...")
                                         st.session_state.system.run_multimodal_pipeline(pdf_path, model)
+                                        current_step += 1
+                                        progress.progress(current_step / total_steps)
+                                st.success("Done!")
+                                st.rerun()
+                            except Exception as e:
+                                st.error(f"Error: {e}")
+
+                with p_tab3:
+                    vlm_models = st.multiselect("Models", ModelRegistry.get_vlm_models(), key="bulk_vlm_models")
+                    if st.button("Run VLM", key="btn_run_vlm"):
+                        if not vlm_models:
+                            st.warning("Select a model.")
+                        else:
+                            progress = st.progress(0)
+                            status_msg = st.empty()
+                            try:
+                                total_steps = len(selected_files) * len(vlm_models)
+                                current_step = 0
+                                for pdf in selected_files:
+                                    pdf_path = str(st.session_state.system.config.pdfs_dir / pdf)
+                                    for model in vlm_models:
+                                        status_msg.text(f"VLM processing {pdf} with {model}...")
+                                        st.session_state.system.run_vlm_pipeline(pdf_path, model)
                                         current_step += 1
                                         progress.progress(current_step / total_steps)
                                 st.success("Done!")
@@ -544,6 +567,7 @@ def render_management():
 
         text_models_list = ModelRegistry.get_text_models()
         multi_models_list = ModelRegistry.get_multimodal_models()
+        vlm_models_list = ModelRegistry.get_vlm_models()
         
         for item in status_data:
             # Document Box
@@ -559,8 +583,8 @@ def render_management():
                         stats_parts.append(f"**Pages:** {item['page_count']}")
                         
                     # Quick status summary
-                    idx_count = sum(1 for m in (text_models_list + multi_models_list) if item.get(m))
-                    total_models = len(text_models_list) + len(multi_models_list)
+                    idx_count = sum(1 for m in (text_models_list + multi_models_list + vlm_models_list) if item.get(m))
+                    total_models = len(text_models_list) + len(multi_models_list) + len(vlm_models_list)
                     stats_parts.append(f"**Indices:** {idx_count}/{total_models}")
                     
                     st.caption(" • ".join(stats_parts))
@@ -574,18 +598,25 @@ def render_management():
 
                 # Dropdown for details
                 with st.expander("Show Index Details"):
-                    e_col1, e_col2 = st.columns(2)
-                    
+                    e_col1, e_col2, e_col3 = st.columns(3)
+
                     with e_col1:
+                        st.markdown("**Text Pipelines**")
+                        for m in text_models_list:
+                            is_indexed = item.get(m, False)
+                            icon = "✅" if is_indexed else "⚪"
+                            st.markdown(f"{icon} `{m}`")
+
+                    with e_col2:
                         st.markdown("**Multimodal Pipelines**")
                         for m in multi_models_list:
                             is_indexed = item.get(m, False)
                             icon = "✅" if is_indexed else "⚪"
                             st.markdown(f"{icon} `{m}`")
-                    
-                    with e_col2:
-                        st.markdown("**Text Pipelines**")
-                        for m in text_models_list:
+
+                    with e_col3:
+                        st.markdown("**VLM Pipelines**")
+                        for m in vlm_models_list:
                             is_indexed = item.get(m, False)
                             icon = "✅" if is_indexed else "⚪"
                             st.markdown(f"{icon} `{m}`")
