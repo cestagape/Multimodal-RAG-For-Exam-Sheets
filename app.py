@@ -146,19 +146,22 @@ st.markdown("""
 # -----------------------------------------------------------------------------
 # System Initialization
 # -----------------------------------------------------------------------------
-def initialize_system(model_name=None, extraction_method=None):
+def initialize_system(model_name=None, extraction_method=None, load_existing=False):
     """Initialize the backend retrieval system"""
     config = Config(model_name=model_name, text_extraction_method=extraction_method) if model_name else Config()
     system = PDFRetrievalSystem(config)
-    try:
-        system.load_all_pdfs()
-        logger.info(f"Loaded existing PDFs for {config.model_name}")
-    except Exception as e:
-        logger.warning(f"No existing PDFs to load: {e}")
+    system._existing_data_loaded = False
+    if load_existing:
+        try:
+            system.load_all_pdfs()
+            logger.info(f"Loaded existing PDFs for {config.model_name}")
+            system._existing_data_loaded = True
+        except Exception as e:
+            logger.warning(f"No existing PDFs to load: {e}")
     return system
 
 if 'system' not in st.session_state:
-    st.session_state.system = initialize_system()
+    st.session_state.system = initialize_system(load_existing=False)
 
 if 'uploader_key' not in st.session_state:
     st.session_state.uploader_key = 0
@@ -260,8 +263,8 @@ def render_search():
         # Trigger reload if needed
         if (selected_model != current_model or 
            (not is_multimodal and selected_extraction != current_extract)):
-             with st.spinner(f"Switching to {selected_model}..."):
-                st.session_state.system = initialize_system(selected_model, selected_extraction)
+            with st.spinner(f"Switching to {selected_model}..."):
+                st.session_state.system = initialize_system(selected_model, selected_extraction, load_existing=True)
                 st.rerun()
 
     with col_results:
@@ -274,6 +277,17 @@ def render_search():
         try:
             # Dynamic Status Updates
             system = st.session_state.system
+
+            # Load indexed data lazily on first actual search for current system
+            if not getattr(system, '_existing_data_loaded', False):
+                with st.spinner("Loading existing index data..."):
+                    try:
+                        system.load_all_pdfs()
+                        logger.info(f"Loaded existing PDFs for {system.config.model_name}")
+                    except Exception as e:
+                        logger.warning(f"No existing PDFs to load: {e}")
+                    finally:
+                        system._existing_data_loaded = True
             
             # 1. Model Loading
             if hasattr(system.embedding_gen, 'model') and system.embedding_gen.model is None:
@@ -709,6 +723,114 @@ def render_evaluation():
             except Exception as e:
                 st.error(f"Benchmark failed: {e}")
                 logger.error(f"Benchmark error: {e}", exc_info=True)
+
+    # --- Advanced: DPI Analysis ---
+    st.markdown("---")
+    st.subheader("🔬 Advanced: Multimodal DPI Sensitivity")
+    st.info("Analyze how image resolution (DPI) affects retrieval performance for multimodal models. Note: This will create separate indices for each DPI setting.")
+    
+    col_dpi1, col_dpi2 = st.columns(2)
+    
+    with col_dpi1:
+        # Filter for multimodal models only
+        multimodal_models = ModelRegistry.get_multimodal_models()
+        target_model_dpi = st.selectbox("Select Multimodal Model", multimodal_models, key="dpi_model_select")
+        
+        dpi_options = [72, 100, 150, 200, 300]
+        selected_dpis = st.multiselect("Select DPIs to Test", dpi_options, default=[72, 150], key="dpi_select")
+        
+    with col_dpi2:
+        st.write("") # Spacer
+        st.write("") # Spacer
+        run_dpi_btn = st.button("Run DPI Analysis", type="primary", disabled=not (test_data and target_model_dpi and selected_dpis), key="btn_run_dpi")
+        
+    if run_dpi_btn:
+        evaluator = Evaluator(test_data=test_data)
+        with st.spinner(f"Running DPI Analysis for {target_model_dpi}... This may take a while to process images."):
+            try:
+                # Run Evaluation
+                results_df, detailed_results = evaluator.evaluate_dpi_variants(target_model_dpi, selected_dpis)
+                
+                st.success("Analysis Complete!")
+                
+                # Create columns for Table and Graph
+                res_col1, res_col2 = st.columns(2)
+                
+                with res_col1:
+                    st.subheader("Results Table")
+                    st.dataframe(results_df.style.highlight_max(axis=0, color='lightgreen'), use_container_width=True)
+                
+                with res_col2:
+                    st.subheader("Performance Chart")
+                    # Chart
+                    chart_data = results_df.reset_index().melt('DPI', var_name='Metric', value_name='Score')
+                    
+                    chart = alt.Chart(chart_data).mark_line(point=True).encode(
+                        x=alt.X('DPI', axis=alt.Axis(title='Image Resolution (DPI)')),
+                        y=alt.Y('Score', scale=alt.Scale(domain=[0, 1.0])),
+                        color='Metric',
+                        tooltip=['DPI', 'Metric', 'Score']
+                    ).properties(
+                        title=f"Performance vs DPI: {target_model_dpi}"
+                    )
+                    st.altair_chart(chart, use_container_width=True)
+                
+                # Detailed Analysis
+                st.markdown("---")
+                st.subheader("📝 Detailed Case Analysis")
+                
+                if dataset_name:
+                    st.caption(f"Dataset: {dataset_name}")
+
+                # Show breakdown
+                # Since keys are DPI (int), we iterate through test cases
+                # Use the first DPI results as the base for iteration
+                if selected_dpis:
+                    first_dpi = selected_dpis[0]
+                    first_dpi_results = detailed_results[first_dpi]
+                    
+                    for i, case in enumerate(first_dpi_results):
+                        query = case['query']
+                        ground_truth = case['ground_truth']
+                        
+                        with st.expander(f"Case {i+1}: {query}", expanded=False):
+                            st.markdown("#### Expected Results")
+                            for gt in ground_truth:
+                                page_info = f"(Page {gt['page_num']})" if 'page_num' in gt else ""
+                                st.markdown(f"- 📄 `{gt['pdf_name']}` {page_info}")
+                            
+                            st.markdown("#### Model Predictions by DPI")
+                            
+                            cols = st.columns(len(selected_dpis))
+                            
+                            for idx, dpi in enumerate(selected_dpis):
+                                dpi_res = detailed_results[dpi][i]
+                                retrieved = dpi_res['retrieved']
+                                metrics = dpi_res['metrics']
+                                
+                                with cols[idx]:
+                                    st.markdown(f"**{dpi} DPI**")
+                                    # Color code metrics
+                                    r_val = metrics.get('recall', 0)
+                                    mrr_val = metrics.get('mrr', 0)
+                                    r_color = "green" if r_val == 1.0 else "orange" if r_val > 0 else "red"
+                                    st.markdown(f"Recall: :{r_color}[{r_val:.2f}] | MRR: {mrr_val:.2f}")
+                                    
+                                    for r in retrieved:
+                                        # Check if relevant
+                                        is_relevant = any(
+                                            gt['pdf_name'] == r['pdf_name'] and 
+                                            gt.get('page_num') == r.get('page_num') 
+                                            for gt in ground_truth
+                                        )
+                                        icon = "✅" if is_relevant else "❌"
+                                        
+                                        st.markdown(f"{icon} `{r['pdf_name']}` (p.{r['page_num']})")
+                                        st.caption(f"Score: {r['score']:.4f}")
+
+            except Exception as e:
+                st.error(f"DPI Analysis failed: {e}")
+                logger.error(f"DPI Analysis error: {e}", exc_info=True)
 
 # -----------------------------------------------------------------------------
 # Main Router

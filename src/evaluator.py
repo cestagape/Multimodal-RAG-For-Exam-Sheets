@@ -149,3 +149,68 @@ class Evaluator:
             
         df = pd.DataFrame.from_dict(self.results, orient='index')
         return df, all_details
+
+    def evaluate_dpi_variants(self, model_name: str, dpi_list: List[int]) -> Tuple[pd.DataFrame, Dict[int, List[Dict]]]:
+        """
+        Evaluate a single multimodal model across different DPI settings.
+        Creates separate indices for each DPI to prevent collisions.
+        Returns: (Results DataFrame, Detailed Dict keyed by DPI)
+        """
+        summary_data = []
+        detailed_results = {}
+        
+        for dpi in dpi_list:
+            logger.info(f"--- Starting Evaluation: {model_name} @ {dpi} DPI ---")
+            
+            # 1. Initialize System with specific DPI Config
+            # This creates a unique index path: embeddings/model_name_dpi-XXX
+            config = Config(model_name=model_name, dpi=dpi)
+            system = PDFRetrievalSystem(config)
+            
+            # 2. Intelligent Ingestion
+            # Check if index exists and covers all PDFs
+            pdfs = list(config.pdfs_dir.glob("*.pdf"))
+            if not pdfs:
+                logger.warning("No PDFs found for evaluation")
+                continue
+
+            try:
+                system.load_all_pdfs()
+                existing_docs = system.storage.get_all_pdfs()
+            except:
+                existing_docs = []
+            
+            missing_pdfs = [p for p in pdfs if p.name not in existing_docs]
+            
+            if missing_pdfs:
+                logger.info(f"Ingesting {len(missing_pdfs)} missing PDFs for DPI {dpi}...")
+                
+                # Load model explicitly if not loaded
+                if system.embedding_gen.model is None:
+                    system.embedding_gen.load_model()
+                    
+                for pdf in missing_pdfs:
+                    try:
+                        # Process PDF (Extract -> Embed -> Store)
+                        # This handles both text and multimodal pipelines correctly based on system configuration
+                        system.process_pdf(str(pdf))
+                    except Exception as e:
+                        logger.error(f"Failed to ingest {pdf.name}: {e}")
+            
+            # 3. Use evaluate_on_system to run tests
+            # Note: evaluate_on_system returns avg_metrics, detailed_list
+            avg_metrics, details = self.evaluate_on_system(system)
+            
+            summary_data.append({
+                "DPI": dpi,
+                "Recall@5": avg_metrics["recall"],
+                "MRR@5": avg_metrics["mrr"]
+            })
+            detailed_results[dpi] = details
+            
+        # Create DataFrame
+        df = pd.DataFrame(summary_data)
+        if not df.empty:
+            df.set_index("DPI", inplace=True)
+            
+        return df, detailed_results

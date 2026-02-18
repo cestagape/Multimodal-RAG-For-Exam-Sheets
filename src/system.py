@@ -34,8 +34,9 @@ class PDFRetrievalSystem:
         # Determine mode and processor
         if self.model_spec.is_multimodal:
             self.mode = "multimodal"
-            self.processor = PDFImageProcessor()
-            logger.info(f"Initialized in multimodal mode with {self.processor.__class__.__name__}")
+            dpi = self.config.dpi if self.config.dpi else 150
+            self.processor = PDFImageProcessor(dpi=dpi)
+            logger.info(f"Initialized in multimodal mode with {self.processor.__class__.__name__} (DPI: {dpi})")
         else:
             self.mode = "text"
             # Choose text processor based on extraction method
