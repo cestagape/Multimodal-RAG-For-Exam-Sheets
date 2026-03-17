@@ -1,1 +1,3 @@
 **/__pycache__
+.venv/
+data/models/jinaai_jina-embeddings-v4/

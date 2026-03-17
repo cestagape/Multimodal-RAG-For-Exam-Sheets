@@ -294,8 +294,8 @@ def render_search():
                 with st.spinner(f"Loading {system.config.model_name} model..."):
                     system.embedding_gen.load_model()
             
-            # 2. Index Optimization (Text Mode Only)
-            if system.mode == "text":
+            # 2. Index Optimization (Text and Jina modes use flattened cosine-sim index)
+            if system.mode in ("text", "jina"):
                 if system.retrieval._dirty or system.retrieval._global_embeddings is None:
                     with st.spinner("Optimizing search index..."):
                         system.retrieval._rebuild_index()

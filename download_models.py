@@ -5,6 +5,7 @@ from huggingface_hub import snapshot_download
 # Configuration
 MODELS = [
     "vidore/colpali-v1.2",
+    "jinaai/jina-embeddings-v4",
 ]
 DATA_DIR = Path("data")
 MODELS_DIR = DATA_DIR / "models"

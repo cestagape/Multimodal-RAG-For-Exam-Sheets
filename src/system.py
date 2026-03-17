@@ -9,6 +9,7 @@ from src.models import PageMetadata
 from src.retrieval.storage import EmbeddingStorage
 from src.retrieval.retrieval import RetrievalEngine
 from src.processing.pdf_processor import PDFTextProcessor, PDFImageProcessor, PDFTextOCRProcessor
+from src.processing.jina_processor import JinaPDFProcessor
 from src.processing.ocr_engine import get_ocr_engine
 from src.processing.cache import TextCache
 from src.model_registry import ModelRegistry
@@ -32,7 +33,12 @@ class PDFRetrievalSystem:
             raise e
 
         # Determine mode and processor
-        if self.model_spec.is_multimodal:
+        if self.model_spec.model_type == "jina":
+            self.mode = "jina"
+            dpi = self.config.dpi if self.config.dpi else 150
+            self.processor = JinaPDFProcessor(dpi=dpi)
+            logger.info(f"Initialized in jina mode with JinaPDFProcessor (DPI: {dpi})")
+        elif self.model_spec.is_multimodal:
             self.mode = "multimodal"
             dpi = self.config.dpi if self.config.dpi else 150
             self.processor = PDFImageProcessor(dpi=dpi)
@@ -145,8 +151,11 @@ class PDFRetrievalSystem:
         spec = ModelRegistry.get_model_spec(model_name)
         # Multimodal usually needs the raw PDF or images, so we process from scratch for now
         # (Image caching could be added later)
-        
-        processor = PDFImageProcessor()
+
+        if spec.model_type == "jina":
+            processor = JinaPDFProcessor()
+        else:
+            processor = PDFImageProcessor()
         embedding_gen = spec.embedding_class(model_name)
         
         model_config = Config(model_name=model_name)
@@ -173,10 +182,12 @@ class PDFRetrievalSystem:
         metadata = []
         for idx, chunk in enumerate(chunks):
             meta = chunk["metadata"]
+            # For Jina, store the task header as text so the UI can display it
+            text_content = meta.get("task_header") if spec.model_type == "jina" else None
             metadata.append(PageMetadata(
                 pdf_name=pdf_name,
                 page_num=meta["page"],
-                text=None, # No text for visual models
+                text=text_content,
                 embedding_index=idx
             ))
             
@@ -249,7 +260,8 @@ class PDFRetrievalSystem:
             logger.info("Performing multimodal search (ColPali)...")
             results = self.retrieval.search_colpali(query_embedding, self.embedding_gen.processor, top_k)
         else:
-            logger.info("Performing separate dense search...")
+            # "text" and "jina" both use cosine similarity
+            logger.info("Performing cosine similarity search...")
             results = self.retrieval.search(query_embedding, top_k)
         
         logger.info(f"Found {len(results)} results")
