@@ -1,0 +1,49 @@
+Dataset Difficulty,Example ID,Page Number,Query Description,Reasoning or Constraints,Source
+Hard,Ex-6,p.6,Information Gain given in a visual decision tree,"The decision tree is scanned on p.6, whereas on p.5 info gain is within text; tests visual recognition abilities.",1
+Hard,Ex-4,p.3,Undirected Graph where Coloring CSP is applied,"Requires both text and visuals to identify; while CSP application is on p.4, the specific graph is on p.3.",1
+Hard,Probeklausur,p.3,Binary tree given visually,Tests visual recognition; present here and in Ex-7 p.1.,1
+Hard,Probeklausur,p.6,State Space Search map given visually with Z as goal node,Tests visual recognition; also see Ex.3-p.1.,1
+Hard,Probeklausur,p.4,Search tree with two heuristics at each node with different colors,Not in source,1
+Hard,Ex-1,p.3,Directed Graph for Topological Sort,"Tests if the model finds p.3 instead of p.2, which contains the header ""Topological Sort"".",1
+Hard,Ex-1,p.5,Directed weighted graph with negative weights,Specific to this page; Probeklausur p.6 only contains positive weights.,1
+Hard,Ex-3,p.3,Undirected weighted graph for A* application with 5 nodes,Probeklausur p.6 contains a larger graph.,1
+Hard,Ex-5,p.2,Minimizing function given by a graph using gradient descent,"Differentiated from Probeklausur p.5, where no graph is provided.",1
+Hard,Ex-7,p.1,Given tree where each node's entry is greater or equal to its children (heap),"Prompted without mentioning ""heap""; should not find the tree on Probeklausur p.3 which is not a heap.",1
+Hard,Probeklausur,p.3,Tree that is not a heap (neither min- nor max),Should not find Ex-7 p.1.,1
+Hard,Probeklausur,p.6,Directed weighted graph with source node S,Not in source,1
+Medium,Ex-1,p.4,Strongly Connected Comp. -> Change in number if edge is added,Differentiating from Probeklausur; focuses on theory questions.,1
+Medium,Ex-1,p.2,DFS counterexamples for conjectures,Differentiating from Probeklausur; focuses on theory questions.,1
+Medium,Ex-1,p.3/p.4,Path Count Algorithm,Differentiating from Probeklausur; focuses on theory questions.,1
+Medium,Ex-1,p.5,Application of Bellman Ford on a graph,Differentiating from Probeklausur; focuses on theory questions.,1
+Medium,Ex-2,p.2,Levenshtein-Distance Python Implementation,Differentiated from p.1.,1
+Medium,Ex-2,p.1,Levenshtein-Distance costs at given sub-problem,Differentiated from p.2.,1
+Medium,Ex-2,p.2,Dynamic program - devise own algorithm,"Model should not find p.1 which contains the ""Dynamic Programming"" header.",1
+Medium,Ex-3,p.3,Execution of A* algorithm,Also present in Probeklausur p.6; p.3 of Probeklausur only contains heuristic theory.,1
+Medium,Ex-4,p.2,How do Simulated Annealing/Genetic Alg. escape local optima,Prompted without mentioning Simulated Annealing or Genetic Algorithms explicitly.,1
+Medium,Ex-4,p.3,CSP Formulation,Differentiated from p.2 and p.4.,1
+Medium,Ex-4,p.1,Difference State Space Search - Constraint optimization problem,Model should not confuse these two concepts.,1
+Medium,Ex-4,p.2,Difference State Space Search - Constrained Satisfaction Problems,Model should not confuse these two concepts.,1
+Medium,Ex-5,p.1,Explaining the terms for deductive (Symbolism) and inductive (Connectionism),"Prompted without mentioning ""Symbolism"" or ""Connectionism"".",1
+Medium,Ex-7,p.3,Give Runtimes in Landau-Notation for given python function,Should not find Probeklausur p.2.,1
+Medium,Probeklausur,p.3/p.4,"For given heuristic functions on a State Space Search, which dominate / are optimistic?",Differentiating from Ex.3-p.1/p.2.,1
+Medium,Probeklausur,p.7,Computation of Entropy and Information Gain from a given training dataset,Also see Ex.6-p.5/6.,1
+Medium,Ex-3,p.4,A* Python Implementation,Not in source,1
+Medium,Ex-3,p.1/p.2,"Given a selection of heuristic functions for distances, which are optimistic?",Not in source,1
+Medium,Ex-3,p.3,BFS Python Implementation,Not in source,1
+Medium,Ex-4,p.4,CSP Python Implementation,Not in source,1
+Medium,Ex-5,p.2,Numerical optimization using Newton's Method,Not in source,1
+Medium,Ex-5,p.1,Backward chaining - Python Implementation,Not in source,1
+Medium,Ex-6,p.1,Description of the 3 ML learning paradigms,Not in source,1
+Medium,Ex-6,p.4,Computation of Cross-Entropy Loss,Not in source,1
+Medium,Ex-6,p.5,Exercise asking for building a Decision Tree,Not in source,1
+Medium,Ex-6,p.4,Logistic Regression - Binary class. prediction using bag-of-words features,Not in source,1
+Medium,Ex-7,p.2,Heap Python Implementation,Not in source,1
+Medium,Ex-7,p.1,Number of nodes in a heap of given height,Not in source,1
+Medium,Ex-7,p.2,Explanation why given hash functions are problematic,Not in source,1
+Medium,Ex-7,p.2,Insertion of numbers in a hash table,Not in source,1
+Medium,Probeklausur,p.3,Assessment of heap properties for a given binary tree,Not in source,1
+Medium,Probeklausur,p.2/p.3,How many keys can we hash without collisions?,Not in source,1
+Medium,Probeklausur,p.4,Application of genetic algorithm on a traveling salesman problem,Not in source,1
+Medium,Probeklausur,p.5,Correct gradient descent values after one iteration from a given selection,Not in source,1
+Medium,Probeklausur,p.6,Application of Dijkstra on a given graph,Not in source,1
+Medium,Probeklausur,p.7,Definition of a consistent heuristic,Not in source,1

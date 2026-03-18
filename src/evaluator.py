@@ -70,25 +70,24 @@ class Evaluator:
         
         return {"recall": recall, "mrr": mrr}
 
-    def evaluate_system(self, model_name: str, ingest: bool = False) -> Tuple[Dict[str, float], List[Dict]]:
+    def evaluate_system(self, model_name: str, extraction_method: str = "pymupdf", ingest: bool = False) -> Tuple[Dict[str, float], List[Dict]]:
         """
         Run evaluation for a specific model configuration.
         
         Args:
-            model_name: Name of the model to test (e.g. "vidore/colpali-v1.2")
+            model_name: Name of the model to test
+            extraction_method: Method for text extraction (ignored for multimodal models)
             ingest: Whether to re-ingest PDFs before testing
             
         Returns:
             Tuple of (Average Metrics, Detailed Results List)
         """
-        logger.info(f"Starting evaluation for model: {model_name}")
+        logger.info(f"Starting evaluation for model: {model_name} (Extraction: {extraction_method})")
         
         # Setup system
-        config = Config()
-        config.model_name = model_name
-        # Re-init paths because Config.__init__ sets them based on model_name
-        # (This is handled by the Config class update we just made)
-        
+        config = Config(model_name=model_name, text_extraction_method=extraction_method)
+        system = PDFRetrievalSystem(config)
+
         system = PDFRetrievalSystem(config)
         
         if ingest:
@@ -136,13 +135,13 @@ class Evaluator:
         self.results[model_name] = avg_metrics
         return avg_metrics, detailed_results
 
-    def compare_models(self, models: List[str], ingest: bool = False) -> Tuple[pd.DataFrame, Dict[str, List[Dict]]]:
+    def compare_models(self, models: List[str], extraction_method: str = "pymupdf", ingest: bool = False) -> Tuple[pd.DataFrame, Dict[str, List[Dict]]]:
         """
         Compare multiple models and return a DataFrame of results and detailed logs.
         """
         all_details = {}
         for model in models:
-            avg_metrics, details = self.evaluate_system(model, ingest=ingest)
+            avg_metrics, details = self.evaluate_system(model, extraction_method=extraction_method, ingest=ingest)
             all_details[model] = details
             
         df = pd.DataFrame.from_dict(self.results, orient='index')
