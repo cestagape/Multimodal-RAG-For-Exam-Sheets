@@ -70,41 +70,10 @@ class Evaluator:
         
         return {"recall": recall, "mrr": mrr}
 
-    def evaluate_system(self, model_name: str, extraction_method: str = "pymupdf", ingest: bool = False) -> Tuple[Dict[str, float], List[Dict]]:
+    def evaluate_on_system(self, system: PDFRetrievalSystem) -> Tuple[Dict[str, float], List[Dict]]:
         """
-        Run evaluation for a specific model configuration.
-        
-        Args:
-            model_name: Name of the model to test
-            extraction_method: Method for text extraction (ignored for multimodal models)
-            ingest: Whether to re-ingest PDFs before testing
-            
-        Returns:
-            Tuple of (Average Metrics, Detailed Results List)
+        Run evaluation on an already initialized and loaded system.
         """
-        logger.info(f"Starting evaluation for model: {model_name} (Extraction: {extraction_method})")
-        
-        # Setup system
-        config = Config(model_name=model_name, text_extraction_method=extraction_method)
-        system = PDFRetrievalSystem(config)
-
-        system = PDFRetrievalSystem(config)
-        
-        if ingest:
-            # Ingest all PDFs in the pdfs_dir
-            pdfs = list(config.pdfs_dir.glob("*.pdf"))
-            logger.info(f"Ingesting {len(pdfs)} PDFs for evaluation...")
-            for pdf in pdfs:
-                system.process_pdf(str(pdf))
-        else:
-            # Load existing index
-            try:
-                system.load_all_pdfs()
-            except Exception as e:
-                logger.error(f"Failed to load index for {model_name}: {e}")
-                return {}, []
-
-        # Run Queries
         total_metrics = {"recall": 0.0, "mrr": 0.0}
         detailed_results = []
         
@@ -132,8 +101,42 @@ class Evaluator:
         else:
             avg_metrics = {"recall": 0.0, "mrr": 0.0}
             
-        self.results[model_name] = avg_metrics
+        self.results[system.config.model_name] = avg_metrics
         return avg_metrics, detailed_results
+
+    def evaluate_system(self, model_name: str, extraction_method: str = "pymupdf", ingest: bool = False) -> Tuple[Dict[str, float], List[Dict]]:
+        """
+        Run evaluation for a specific model configuration.
+        
+        Args:
+            model_name: Name of the model to test
+            extraction_method: Method for text extraction (ignored for multimodal models)
+            ingest: Whether to re-ingest PDFs before testing
+            
+        Returns:
+            Tuple of (Average Metrics, Detailed Results List)
+        """
+        logger.info(f"Starting evaluation for model: {model_name} (Extraction: {extraction_method})")
+        
+        # Setup system
+        config = Config(model_name=model_name, text_extraction_method=extraction_method)
+        system = PDFRetrievalSystem(config)
+        
+        if ingest:
+            # Ingest all PDFs in the pdfs_dir
+            pdfs = list(config.pdfs_dir.glob("*.pdf"))
+            logger.info(f"Ingesting {len(pdfs)} PDFs for evaluation...")
+            for pdf in pdfs:
+                system.process_pdf(str(pdf))
+        else:
+            # Load existing index
+            try:
+                system.load_all_pdfs()
+            except Exception as e:
+                logger.error(f"Failed to load index for {model_name}: {e}")
+                return {}, []
+
+        return self.evaluate_on_system(system)
 
     def compare_models(self, models: List[str], extraction_method: str = "pymupdf", ingest: bool = False) -> Tuple[pd.DataFrame, Dict[str, List[Dict]]]:
         """
@@ -146,3 +149,68 @@ class Evaluator:
             
         df = pd.DataFrame.from_dict(self.results, orient='index')
         return df, all_details
+
+    def evaluate_dpi_variants(self, model_name: str, dpi_list: List[int]) -> Tuple[pd.DataFrame, Dict[int, List[Dict]]]:
+        """
+        Evaluate a single multimodal model across different DPI settings.
+        Creates separate indices for each DPI to prevent collisions.
+        Returns: (Results DataFrame, Detailed Dict keyed by DPI)
+        """
+        summary_data = []
+        detailed_results = {}
+        
+        for dpi in dpi_list:
+            logger.info(f"--- Starting Evaluation: {model_name} @ {dpi} DPI ---")
+            
+            # 1. Initialize System with specific DPI Config
+            # This creates a unique index path: embeddings/model_name_dpi-XXX
+            config = Config(model_name=model_name, dpi=dpi)
+            system = PDFRetrievalSystem(config)
+            
+            # 2. Intelligent Ingestion
+            # Check if index exists and covers all PDFs
+            pdfs = list(config.pdfs_dir.glob("*.pdf"))
+            if not pdfs:
+                logger.warning("No PDFs found for evaluation")
+                continue
+
+            try:
+                system.load_all_pdfs()
+                existing_docs = system.storage.get_all_pdfs()
+            except:
+                existing_docs = []
+            
+            missing_pdfs = [p for p in pdfs if p.name not in existing_docs]
+            
+            if missing_pdfs:
+                logger.info(f"Ingesting {len(missing_pdfs)} missing PDFs for DPI {dpi}...")
+                
+                # Load model explicitly if not loaded
+                if system.embedding_gen.model is None:
+                    system.embedding_gen.load_model()
+                    
+                for pdf in missing_pdfs:
+                    try:
+                        # Process PDF (Extract -> Embed -> Store)
+                        # This handles both text and multimodal pipelines correctly based on system configuration
+                        system.process_pdf(str(pdf))
+                    except Exception as e:
+                        logger.error(f"Failed to ingest {pdf.name}: {e}")
+            
+            # 3. Use evaluate_on_system to run tests
+            # Note: evaluate_on_system returns avg_metrics, detailed_list
+            avg_metrics, details = self.evaluate_on_system(system)
+            
+            summary_data.append({
+                "DPI": dpi,
+                "Recall@5": avg_metrics["recall"],
+                "MRR@5": avg_metrics["mrr"]
+            })
+            detailed_results[dpi] = details
+            
+        # Create DataFrame
+        df = pd.DataFrame(summary_data)
+        if not df.empty:
+            df.set_index("DPI", inplace=True)
+            
+        return df, detailed_results

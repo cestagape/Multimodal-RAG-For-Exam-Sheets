@@ -1,13 +1,5 @@
 #http://localhost:8501
 
-from src import PDFRetrievalSystem
-from src.evaluator import Evaluator
-from src.model_registry import ModelRegistry
-from src.config import Config
-
-import warnings
-warnings.filterwarnings('ignore', message='.*ScriptRunContext.*')
-
 import streamlit as st
 import shutil
 import logging
@@ -15,440 +7,663 @@ import json
 import pandas as pd
 import altair as alt
 from pathlib import Path
+import warnings
 
+from src import PDFRetrievalSystem
+from src.evaluator import Evaluator
+from src.model_registry import ModelRegistry
+from src.config import Config
+from src.ui_utils import get_pdf_cover, get_base64_pdf, get_pdf_page_image
+
+warnings.filterwarnings('ignore', message='.*ScriptRunContext.*')
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+# -----------------------------------------------------------------------------
+# Configuration & CSS
+# -----------------------------------------------------------------------------
 st.set_page_config(
-    page_title="PDF Embedding Search",
-    page_icon="📚",
+    page_title="PDF Search",
+    page_icon="🔍",
     layout="wide",
     initial_sidebar_state="expanded"
 )
 
-# CSS
 st.markdown("""
-    <style>
-    .big-font {
-        font-size:20px !important;
-        font-weight: bold;
+<style>
+    /* Global Styles */
+    .main .block-container {
+        padding-top: 2rem;
+        padding-bottom: 2rem;
     }
-    .result-box {
-        padding: 20px;
-        border-radius: 10px;
-        background-color: #f0f2f6;
-        margin: 10px 0;
+    
+    /* --------------------------------------------------------------------- */
+    /* Sidebar Styling                                                       */
+    /* --------------------------------------------------------------------- */
+    
+    /* Dark professional background for sidebar */
+    section[data-testid="stSidebar"] {
+        background-color: #0e1117; 
+        border-right: 1px solid #2b2b2b;
     }
-    </style>
-    """, unsafe_allow_html=True)
+    
+    /* Sidebar Title and Text */
+    section[data-testid="stSidebar"] h1, 
+    section[data-testid="stSidebar"] h2, 
+    section[data-testid="stSidebar"] h3, 
+    section[data-testid="stSidebar"] span, 
+    section[data-testid="stSidebar"] label, 
+    section[data-testid="stSidebar"] p {
+        color: #e0e0e0 !important;
+    }
+    
+    /* Navigation Radio Buttons -> Clickable Boxes */
+    
+    /* 1. Hide the standard radio circle */
+    [data-testid="stSidebar"] [role="radiogroup"] label > div:first-child {
+        display: none !important;
+    }
+    
+    /* 2. Style the label container as a box */
+    [data-testid="stSidebar"] [role="radiogroup"] label {
+        display: flex;
+        width: 100%;
+        padding: 12px 16px;
+        margin-bottom: 8px;
+        background-color: #262730;
+        border: 1px solid #404040;
+        border-radius: 6px;
+        cursor: pointer;
+        transition: all 0.2s ease-in-out;
+    }
+    
+    /* 3. Hover State */
+    [data-testid="stSidebar"] [role="radiogroup"] label:hover {
+        background-color: #363945;
+        border-color: #606060;
+    }
+    
+    /* 4. Active/Selected State */
+    /* Note: :has() is supported in modern browsers (Chrome 105+, Safari 15.4+, Firefox 121+) */
+    [data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) {
+        background-color: #FF4B4B; /* Streamlit Primary Color or Custom */
+        border-color: #FF4B4B;
+    }
+    
+    [data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) p {
+        color: white !important;
+        font-weight: 600;
+    }
 
+    /* --------------------------------------------------------------------- */
+    /* Card Style for Search Results                                         */
+    /* --------------------------------------------------------------------- */
+    .search-card {
+        background-color: white;
+        padding: 1.5rem;
+        border-radius: 8px;
+        box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+        margin-bottom: 1rem;
+        border: 1px solid #e0e0e0;
+        transition: transform 0.2s;
+    }
+    .search-card:hover {
+        box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        border-color: #d0d0d0;
+    }
+    
+    /* Typography */
+    .card-title {
+        font-size: 1.25rem;
+        font-weight: 600;
+        color: #1E1E1E;
+        margin-bottom: 0.5rem;
+        display: block;
+        text-decoration: none;
+    }
+    .card-meta {
+        font-size: 0.85rem;
+        color: #666;
+        margin-bottom: 0.75rem;
+    }
+    .card-content {
+        font-size: 0.95rem;
+        color: #333;
+        line-height: 1.5;
+        background-color: #f8f9fa;
+        padding: 0.75rem;
+        border-radius: 4px;
+        border-left: 3px solid #ff4b4b;
+    }
+    
+    /* Sidebar Tweaks Override */
+    [data-testid="stSidebar"] {
+        padding-top: 20px;
+    }
+</style>
+""", unsafe_allow_html=True)
 
-def initialize_system(model_name=None, extraction_method=None):
-    """Initialize the system"""
+# -----------------------------------------------------------------------------
+# System Initialization
+# -----------------------------------------------------------------------------
+def initialize_system(model_name=None, extraction_method=None, load_existing=False):
+    """Initialize the backend retrieval system"""
     config = Config(model_name=model_name, text_extraction_method=extraction_method) if model_name else Config()
     system = PDFRetrievalSystem(config)
-    try:
-        system.load_all_pdfs()
-        logger.info(f"Loaded existing PDFs for {config.model_name}")
-    except Exception as e:
-        logger.warning(f"No existing PDFs to load: {e}")
+    system._existing_data_loaded = False
+    if load_existing:
+        try:
+            system.load_all_pdfs()
+            logger.info(f"Loaded existing PDFs for {config.model_name}")
+            system._existing_data_loaded = True
+        except Exception as e:
+            logger.warning(f"No existing PDFs to load: {e}")
     return system
 
-
-# Initialize system defaut
 if 'system' not in st.session_state:
-    st.session_state.system = initialize_system()
+    st.session_state.system = initialize_system(load_existing=False)
 
+if 'uploader_key' not in st.session_state:
+    st.session_state.uploader_key = 0
 
-# ============================================================================
-# Sidebar
-# ============================================================================
-
+# -----------------------------------------------------------------------------
+# Navigation & Sidebar
+# -----------------------------------------------------------------------------
 with st.sidebar:
-    st.title("PDF Search System")
-    st.markdown("---")
+    st.title("Search System")
     
-    # System stats
-    st.subheader("System Statistics")
-    try:
-        indexed_pdfs = st.session_state.system.storage.get_all_pdfs()
-        total_pages = sum(
-            len(st.session_state.system.retrieval.pdf_metadata.get(pdf, []))
-            for pdf in indexed_pdfs
+    nav_options = {
+        "Search": "🔍 Search",
+        "Document Management": "📂 Documents",
+        "Evaluation": "📊 Evaluation"
+    }
+    
+    selected_page = st.radio(
+        "Navigation", 
+        list(nav_options.keys()), 
+        format_func=lambda x: nav_options[x],
+        label_visibility="collapsed"
+    )
+    
+    st.markdown("---")
+    st.caption("v1.0.0 | PDF-VL-Search")
+
+# -----------------------------------------------------------------------------
+# Page: Search
+# -----------------------------------------------------------------------------
+def render_search():
+    # Top Search Bar
+    st.markdown("### 🔎 Search Library")
+    
+    search_query = st.text_input(
+        "Search",
+        placeholder="Search for concepts, definitions, or specific content...",
+        label_visibility="collapsed",
+        key="main_search"
+    )
+    
+    st.write("") # Spacer
+
+    col_filters, col_results = st.columns([1, 4])
+
+    with col_filters:
+        st.markdown("**Filters & Options**")
+        
+        # Sort Configuration
+        sort_by = st.selectbox("Sort by", ["Relevance", "Name A-Z", "Name Z-A", "Page Number"])
+        
+        # Result Count
+        top_k = st.slider("Max Results", 1, 20, 5)
+        
+        # Preview Quality
+        if not hasattr(st.session_state.system.config, 'preview_dpi'):
+            st.session_state.system.config.preview_dpi = 100
+            
+        preview_dpi = st.select_slider(
+            "Preview Quality (DPI)", 
+            options=[72, 100, 150, 200, 300], 
+            value=st.session_state.system.config.preview_dpi
+        )
+        st.session_state.system.config.preview_dpi = preview_dpi
+        
+        # Model Configuration (Quick Switch)
+        st.markdown("---")
+        st.markdown("**Model Config**")
+        
+        current_model = st.session_state.system.config.model_name
+        all_models = ModelRegistry.list_models()
+        
+        # Filter logic purely for UI (simplified from original)
+        selected_model = st.selectbox(
+            "Embedding Model", 
+            all_models,
+            index=all_models.index(current_model) if current_model in all_models else 0,
+            help="Switching models requires re-indexing if not already cached."
         )
         
-        col1, col2 = st.columns(2)
-        col1.metric("PDFs", len(indexed_pdfs))
-        col2.metric("Pages", total_pages)
-        
-        if indexed_pdfs:
-            st.markdown("**Indexed Documents:**")
-            for pdf in indexed_pdfs:
-                st.text(f"• {pdf}")
+        # Text Extraction (simplified)
+        extraction_options = ["pymupdf", "tesseract", "rapidocr", "docling"]
+        current_extract = st.session_state.system.config.text_extraction_method
+        if current_extract not in extraction_options:
+            current_extract = extraction_options[0]
+            
+        is_multimodal = False
+        try:
+            is_multimodal = ModelRegistry.get_model_spec(selected_model).is_multimodal
+        except: 
+            pass
+
+        selected_extraction = st.selectbox(
+            "Text Extraction",
+            extraction_options,
+            index=extraction_options.index(current_extract),
+            disabled=is_multimodal
+        )
+
+        # Trigger reload if needed
+        if (selected_model != current_model or 
+           (not is_multimodal and selected_extraction != current_extract)):
+            with st.spinner(f"Switching to {selected_model}..."):
+                st.session_state.system = initialize_system(selected_model, selected_extraction, load_existing=True)
+                st.rerun()
+
+    with col_results:
+        if not search_query.strip():
+            st.info("Start typing in the search bar to find documents.")
+            
+            # Show random suggestions or recent docs could go here
+            return
+
+        try:
+            # Dynamic Status Updates
+            system = st.session_state.system
+
+            # Load indexed data lazily on first actual search for current system
+            if not getattr(system, '_existing_data_loaded', False):
+                with st.spinner("Loading existing index data..."):
+                    try:
+                        system.load_all_pdfs()
+                        logger.info(f"Loaded existing PDFs for {system.config.model_name}")
+                    except Exception as e:
+                        logger.warning(f"No existing PDFs to load: {e}")
+                    finally:
+                        system._existing_data_loaded = True
+            
+            # 1. Model Loading
+            if hasattr(system.embedding_gen, 'model') and system.embedding_gen.model is None:
+                with st.spinner(f"Loading {system.config.model_name} model..."):
+                    system.embedding_gen.load_model()
+            
+            # 2. Index Optimization (Text Mode Only)
+            if system.mode == "text":
+                if system.retrieval._dirty or system.retrieval._global_embeddings is None:
+                    with st.spinner("Optimizing search index..."):
+                        system.retrieval._rebuild_index()
+
+            with st.spinner("Searching..."):
+                results = system.search(search_query, top_k=top_k*2) # Fetch more for potential sorting
+                
+                # Client-side processing
+                if not results:
+                    st.warning("No matches found.")
+                    return
+
+                # Sort Logic
+                if sort_by == "Name A-Z":
+                    results.sort(key=lambda x: x['pdf_name'])
+                elif sort_by == "Name Z-A":
+                    results.sort(key=lambda x: x['pdf_name'], reverse=True)
+                elif sort_by == "Page Number":
+                    results.sort(key=lambda x: (x['pdf_name'], x['page_num']))
+                else: # Relevance
+                    results.sort(key=lambda x: x['score'], reverse=True)
+                
+                # Limit after sort
+                display_results = results[:top_k]
+                
+                st.markdown(f"Found **{len(results)}** matches (Showing top {len(display_results)})")
+                
+                for idx, res in enumerate(display_results):
+                    pdf_path = st.session_state.system.config.pdfs_dir / res['pdf_name']
+                    
+                    # Layout for single result card
+                    with st.container():
+                        # We use standard columns inside container to place content
+                        
+                        r_col1, r_col2 = st.columns([4, 1])
+                        
+                        with r_col1:
+                            st.markdown(f"#### {res['pdf_name']}")
+                            st.caption(f"Page {res['page_num']} • Score: {res['score']:.4f}")
+                            
+                            # Content Snippet
+                            if res.get('text'):
+                                text_content = res['text']
+                                snippet = text_content[:400] + "..." if len(text_content) > 400 else text_content
+                                st.markdown(f">{snippet}")
+                            else:
+                                st.markdown("*[Visual content match]*")
+                            
+                            # Actions
+                            st.write("")
+                            b64_pdf = get_base64_pdf(str(pdf_path))
+                            if b64_pdf:
+                                href = f'<a href="{b64_pdf}" target="_blank" class="card-title" style="color:#FF4B4B; font-size:0.9rem;">📄 Open PDF (Page {res["page_num"]})</a>'
+                                st.markdown(href, unsafe_allow_html=True)
+
+                        with r_col2:
+                            # Thumbnail
+                            dpi = st.session_state.system.config.preview_dpi
+                            page_img = get_pdf_page_image(str(pdf_path), res['page_num'], dpi=dpi)
+                            if page_img:
+                                st.image(page_img, use_container_width=True)
+                            else:
+                                st.markdown("🖼️ No Preview")
+                        
+                        st.divider()
+
+        except Exception as e:
+            st.error(f"Search error: {e}")
+
+# -----------------------------------------------------------------------------
+# Page: Document Management
+# -----------------------------------------------------------------------------
+def render_management():
+    st.header("📂 Document Management")
+    
+    # System Stats
+    try:
+        if hasattr(st.session_state.system, 'storage'):
+            # Count actual PDF files in the pdfs directory
+            pdf_files = list(st.session_state.system.config.pdfs_dir.glob("*.pdf"))
+            
+            # Use indexed metadata for page count (only reflects what's loaded)
+            total_pages = 0
+            if hasattr(st.session_state.system.retrieval, 'pdf_metadata'):
+                 # It's safer to sum all values in the dict, as get_all_pdfs might filter by model
+                 total_pages = sum(len(pages) for pages in st.session_state.system.retrieval.pdf_metadata.values())
+            
+            col1, col2 = st.columns(2)
+            col1.metric("PDFs", len(pdf_files))
+            col2.metric("Pages", total_pages)
+            
     except Exception as e:
         st.error(f"Error loading stats: {e}")
     
     st.markdown("---")
     
-    # Available models info
-    st.subheader("Available Models")
-    for model_name in ModelRegistry.list_models():
-        spec = ModelRegistry.get_model_spec(model_name)
-        active_marker = "✅ " if model_name == st.session_state.system.config.model_name else ""
-        with st.expander(f"{active_marker}{model_name}"):
-            st.markdown(f"**Type:** { 'Multimodal' if spec.is_multimodal else 'Text-based' }")
-            st.caption(spec.description)
-            
-    st.markdown("---")
-    
-    # Delete button
-    if st.button("🗑️ Clear All Data", type="secondary"):
-        try:
-            for dir_path in [st.session_state.system.config.embeddings_dir, 
-                           st.session_state.system.config.metadata_dir]:
-                if dir_path.exists():
-                    shutil.rmtree(dir_path)
-                    dir_path.mkdir(parents=True)
-            
-            st.session_state.system.retrieval.pdf_embeddings.clear()
-            st.session_state.system.retrieval.pdf_metadata.clear()
-            st.success("All data cleared!")
-            st.rerun()
-        except Exception as e:
-            st.error(f"Error: {e}")
+    # Pre-fetch status for use in columns
+    status_data = st.session_state.system.get_document_status()
 
+    # Create two columns for Upload and Processing
+    col_upload, col_process = st.columns(2)
 
-# ============================================================================
-# Main Content
-# ============================================================================
+    # --- Column 1: Upload ---
+    with col_upload:
+        st.subheader("Upload")
+        if "upload_success" in st.session_state:
+            st.success(st.session_state.upload_success)
+            del st.session_state.upload_success
 
-st.title("📚 PDF Embedding-Based Retrieval System")
-st.markdown("Upload PDFs and search through them using semantic similarity")
-
-# Create tabs
-tab1, tab2, tab3 = st.tabs(["📤 Upload PDFs", "🔍 Search", "📊 Evaluation"])
-
-# ============================================================================
-# Tab 1: Upload PDFs
-# ============================================================================
-
-with tab1:
-    st.header("Upload and Process PDFs")
-    st.markdown("Upload one or more PDF files to add them to the search index.")
-    
-    uploaded_files = st.file_uploader(
-        "Choose PDF files",
-        type=['pdf'],
-        accept_multiple_files=True,
-        help="Select one or more PDF files to process"
-    )
-    
-    if uploaded_files:
-        st.info(f"📄 {len(uploaded_files)} file(s) selected")
+        uploaded_files = st.file_uploader(
+            "Choose PDF files",
+            type=['pdf'],
+            accept_multiple_files=True,
+            key=f"uploader_{st.session_state.uploader_key}"
+        )
         
-        if st.button("Process PDFs", type="primary"):
-            progress_bar = st.progress(0)
-            status_text = st.empty()
-            
-            results = []
-            for i, uploaded_file in enumerate(uploaded_files):
-                try:
-                    status_text.text(f"Processing {uploaded_file.name}...")
-                    
+        if uploaded_files:
+            if st.button("Add to Library", type="primary"):
+                count = 0
+                for uploaded_file in uploaded_files:
                     file_path = st.session_state.system.config.pdfs_dir / uploaded_file.name
                     with open(file_path, "wb") as f:
                         f.write(uploaded_file.getbuffer())
-                    
-                    st.session_state.system.process_pdf(str(file_path))
-                    results.append(f"Uploaded: {uploaded_file.name}")
-                    
-                except Exception as e:
-                    results.append(f"{uploaded_file.name}: {str(e)}")
-                    logger.error(f"Error processing {uploaded_file.name}: {e}")
+                    count += 1
                 
-                progress_bar.progress((i + 1) / len(uploaded_files))
-            
-            status_text.empty()
-            progress_bar.empty()
-            
-            st.success("Processing complete!")
-            for result in results:
-                if "uploaded" in result:
-                    st.success(result)
-                else:
-                    st.error(result)
-            
-            st.rerun()
-    
-    # Instructions
-    with st.expander("Instructions"):
-        st.markdown("""
-        1. Click **Browse files** to select PDFs
-        2. Select one or more PDF files
-        3. Click **Process PDFs** to add them to the index
-        4. Wait for processing to complete
-        5. Go to the **Search** tab to query your documents
-        """)
+                st.session_state.upload_success = f"Successfully uploaded {count} files."
+                st.session_state.uploader_key += 1
+                st.rerun()
 
-
-# ============================================================================
-# Tab 2: Search
-# ============================================================================
-
-with tab2:
-    st.header("Search Indexed PDFs")
-    
-    # --- Configuration Section ---
-    col_cfg1, col_cfg2 = st.columns(2)
-        
-    with col_cfg1:
-        # Model Selection
-        available_models = ModelRegistry.list_models()
-        # Ensure current model is valid
-        current_model = st.session_state.system.config.model_name
-        if current_model not in available_models:
-             current_model = available_models[0]
-        
-        selected_model = st.selectbox(
-            "Select Model", 
-            available_models,
-            index=available_models.index(current_model),
-            help="Choose the embedding model to use"
-        )
-
-    # Determine if selected model is multimodal
-    try:
-        is_multimodal = ModelRegistry.get_model_spec(selected_model).is_multimodal
-    except:
-        is_multimodal = False
-
-    with col_cfg2:
-        # Text Extraction Selection (Only for text models)
-        extraction_options = ["pymupdf", "tesseract", "rapidocr", "docling"]
-        extraction_labels = {
-            "pymupdf": "Direct Text (Fast)",
-            "tesseract": "Tesseract OCR",
-            "rapidocr": "RapidOCR",
-            "docling":  "Docling"
-        }
-        
-        current_extract = st.session_state.system.config.text_extraction_method
-        if current_extract not in extraction_options:
-            current_extract = extraction_options[0]
-            
-        selected_extraction = st.selectbox(
-            "Text Extraction Method",
-            extraction_options,
-            index=extraction_options.index(current_extract),
-            format_func=lambda x: extraction_labels.get(x, x),
-            disabled=is_multimodal,
-            help="Method to extract text from PDFs (OCR or Direct)"
-        )
-
-    # Automatic System Reload Logic
-    # Check if configuration changed
-    config_changed = (
-        selected_model != st.session_state.system.config.model_name or 
-        (not is_multimodal and selected_extraction != st.session_state.system.config.text_extraction_method)
-    )
-    
-    if config_changed:
-        with st.spinner(f"Switching to {selected_model}..."):
-             # For multimodal, extraction method doesn't matter, but passing it is fine
-             st.session_state.system = initialize_system(
-                model_name=selected_model,
-                extraction_method=selected_extraction
-             )
-             st.rerun()
-
-    st.markdown("Enter a query to find the most relevant pages across all indexed documents.")
-    
-    # Search input
-    col1, col2 = st.columns([3, 1])
-    
-    with col1:
-        search_query = st.text_input(
-            "Search Query",
-            placeholder="e.g., machine learning algorithms, climate change impacts...",
-            help="Enter your search query in natural language"
-        )
-    
-    with col2:
-        top_k = st.slider(
-            "Results",
-            min_value=1,
-            max_value=20,
-            value=5,
-            help="Number of results to return"
-        )
-    
-    # Search button
-    if st.button("🔍 Search", type="primary"):
-        if not search_query.strip():
-            st.warning("Please enter a search query")
+    # --- Column 2: Bulk Processing ---
+    with col_process:
+        st.subheader("Processing")
+        if not status_data:
+            st.info("No documents found.")
         else:
-            try:
-                with st.spinner("Searching..."):
-                    results = st.session_state.system.search(search_query, top_k=top_k)
-                
-                if not results:
-                    st.warning("No results found. Try uploading PDFs first or using a different query.")
-                else:
-                    st.success(f"Found {len(results)} relevant pages")
-                    
-                    for i, result in enumerate(results, 1):
-                        with st.container():
-                            st.markdown(f"### Result {i}")
-                            
-                            col1, col2, col3 = st.columns([2, 1, 1])
-                            col1.markdown(f"**PDF:** {result['pdf_name']}")
-                            col2.markdown(f"**Page:** {result['page_num']}")
-                            col3.markdown(f"**Score:** {result['score']:.4f}")
-                            
-                            with st.expander("View Content", expanded=(i <= 2)):
-                                st.markdown(result['text'])
-                            
-                            st.markdown("---")
+            all_filenames = [d['filename'] for d in status_data]
+            selected_files = st.multiselect("Select Documents", all_filenames)
             
-            except Exception as e:
-                st.error(f"Error during search: {str(e)}")
-                logger.error(f"Search error: {e}")
-    
-    
-    # Tips
-    with st.expander("Search Tips"):
-        st.markdown("""
-        - Use natural language queries
-        - Be specific about what you're looking for
-        - Higher similarity scores indicate better matches (closer to 1.0)
-        - Try different phrasings if you don't get good results
-        - The system uses semantic search, so it understands meaning, not just keywords
-        """)
+            if selected_files:
+                # Compact Tab layout for pipelines to save space
+                p_tab1, p_tab2 = st.tabs(["🅰️ Text", "🖼️ Multimodal"])
+                
+                with p_tab1:
+                    text_method = st.selectbox("Method", ["pymupdf", "tesseract", "rapidocr", "docling"], key="bulk_text_method")
+                    text_models = st.multiselect("Models", ModelRegistry.get_text_models(), 
+                                               default=ModelRegistry.get_text_models()[:1] if ModelRegistry.get_text_models() else [],
+                                               key="bulk_text_models")
+                    
+                    if st.button("Run Text", key="btn_run_text"):
+                        progress = st.progress(0)
+                        status_msg = st.empty()
+                        try:
+                            total_steps = len(selected_files) * (1 + len(text_models))
+                            current_step = 0
+                            for pdf in selected_files:
+                                pdf_path = str(st.session_state.system.config.pdfs_dir / pdf)
+                                status_msg.text(f"Extracting {pdf}...")
+                                chunks = st.session_state.system.extract_text(pdf_path, text_method)
+                                current_step += 1
+                                progress.progress(current_step / total_steps)
+                                if chunks:
+                                    for model in text_models:
+                                        status_msg.text(f"Indexing {pdf}...")
+                                        st.session_state.system.generate_text_index(pdf, chunks, model)
+                                        current_step += 1
+                                        progress.progress(current_step / total_steps)
+                            st.success("Done!")
+                            st.rerun()
+                        except Exception as e:
+                            st.error(f"Error: {e}")
 
-# ============================================================================
-# Tab 3: Evaluation
-# ============================================================================
+                with p_tab2:
+                    multi_models = st.multiselect("Models", ModelRegistry.get_multimodal_models(), key="bulk_multi_models")
+                    if st.button("Run Multimodal", key="btn_run_multimodal"):
+                        if not multi_models:
+                            st.warning("Select a model.")
+                        else:
+                            progress = st.progress(0)
+                            status_msg = st.empty()
+                            try:
+                                total_steps = len(selected_files) * len(multi_models)
+                                current_step = 0
+                                for pdf in selected_files:
+                                    pdf_path = str(st.session_state.system.config.pdfs_dir / pdf)
+                                    for model in multi_models:
+                                        status_msg.text(f"Processing {pdf}...")
+                                        st.session_state.system.run_multimodal_pipeline(pdf_path, model)
+                                        current_step += 1
+                                        progress.progress(current_step / total_steps)
+                                st.success("Done!")
+                                st.rerun()
+                            except Exception as e:
+                                st.error(f"Error: {e}")
 
-with tab3:
-    st.header("📊 System Evaluation")
-    st.markdown("Compare different models against a ground truth dataset.")
+    st.markdown("---")
     
-    # 1. Test Data Selection
-    st.subheader("1. Test Data")
-    data_source = st.radio("Data Source", ["Select from repository", "Upload JSON"], horizontal=True)
+    # --- Document List ---
+    # Re-fetch status if needed (though we fetched earlier, it's fine)
+    status_data = st.session_state.system.get_document_status()
+    
+    if not status_data:
+        st.info("No documents in library.")
+    else:
+        # Document list header
+        h_col1, h_col2 = st.columns([4, 1])
+
+        with h_col1:
+            st.markdown("#### Document List")
+        with h_col2:
+            if st.button("🗑️ Clear All", type="secondary", help="Delete ALL documents and data"):
+                st.session_state.confirm_clear_all = True
+        
+        if st.session_state.get('confirm_clear_all', False):
+            st.warning("⚠️ Are you sure you want to delete ALL documents and indices? This cannot be undone.")
+            col_yes, col_no = st.columns(2)
+            with col_yes:
+                if st.button("Yes, Delete Everything", type="primary"):
+                    try:
+                        # Clear directories
+                        for dir_path in [st.session_state.system.config.embeddings_dir.parent, 
+                                       st.session_state.system.config.metadata_dir.parent,
+                                       st.session_state.system.config.pdfs_dir]:
+                             if dir_path.exists():
+                                 shutil.rmtree(dir_path)
+                                 dir_path.mkdir(parents=True)
+                        
+                        # Clear cache
+                        cache_dir = Path("data/cache")
+                        if cache_dir.exists():
+                             shutil.rmtree(cache_dir)
+                             cache_dir.mkdir(parents=True)
+
+                        st.session_state.system.retrieval.pdf_embeddings.clear()
+                        st.session_state.system.retrieval.pdf_metadata.clear()
+                        
+                        st.session_state.confirm_clear_all = False
+                        st.success("All data cleared!")
+                        st.rerun()
+                    except Exception as e:
+                        st.error(f"Error clearing data: {e}")
+            
+            with col_no:
+                if st.button("Cancel"):
+                     st.session_state.confirm_clear_all = False
+                     st.rerun()
+
+        text_models_list = ModelRegistry.get_text_models()
+        multi_models_list = ModelRegistry.get_multimodal_models()
+        
+        for item in status_data:
+            # Document Box
+            with st.container(border=True):
+                col1, col2 = st.columns([5, 1])
+                
+                with col1:
+                    st.markdown(f"#### 📄 {item['filename']}")
+                    
+                    # Meta info line
+                    stats_parts = [f"**Size:** {item['size_mb']} MB"]
+                    if item['page_count']:
+                        stats_parts.append(f"**Pages:** {item['page_count']}")
+                        
+                    # Quick status summary
+                    idx_count = sum(1 for m in (text_models_list + multi_models_list) if item.get(m))
+                    total_models = len(text_models_list) + len(multi_models_list)
+                    stats_parts.append(f"**Indices:** {idx_count}/{total_models}")
+                    
+                    st.caption(" • ".join(stats_parts))
+
+                with col2:
+                    st.write("") # Spacer
+                    if st.button("🗑️", key=f"del_{item['filename']}", help=f"Delete {item['filename']}"):
+                        st.session_state.system.delete_document(item['filename'])
+                        st.success("Deleted")
+                        st.rerun()
+
+                # Dropdown for details
+                with st.expander("Show Index Details"):
+                    e_col1, e_col2 = st.columns(2)
+                    
+                    with e_col1:
+                        st.markdown("**Multimodal Pipelines**")
+                        for m in multi_models_list:
+                            is_indexed = item.get(m, False)
+                            icon = "✅" if is_indexed else "⚪"
+                            st.markdown(f"{icon} `{m}`")
+                    
+                    with e_col2:
+                        st.markdown("**Text Pipelines**")
+                        for m in text_models_list:
+                            is_indexed = item.get(m, False)
+                            icon = "✅" if is_indexed else "⚪"
+                            st.markdown(f"{icon} `{m}`")
+            
+            # Add small spacing
+            st.write("")
+
+# -----------------------------------------------------------------------------
+# Page: Evaluation
+# -----------------------------------------------------------------------------
+def render_evaluation():
+    st.header("📊 Evaluation Dashboard")
+    
+    # Create two columns for configuration
+    col1, col2 = st.columns(2)
     
     test_data = None
-    dataset_name = None
+    dataset_name = "Custom Upload"
     
-    if data_source == "Upload JSON":
-        uploaded_file = st.file_uploader("Upload Ground Truth JSON", type=['json'], help="Upload a JSON file with queries and relevant pages")
-        if uploaded_file:
-            test_data = json.load(uploaded_file)
-            dataset_name = uploaded_file.name
-    else:
-        test_data_dir = Path("data/test_data")
-        if test_data_dir.exists():
-            files = sorted([f.name for f in test_data_dir.glob("*.json")])
-            if files:
-                selected_file = st.selectbox("Select Test Dataset", files)
-                if selected_file:
-                    try:
-                        with open(test_data_dir / selected_file, "r", encoding="utf-8") as f:
-                            test_data = json.load(f)
-                        dataset_name = selected_file
-                    except Exception as e:
-                        st.error(f"Error loading file: {e}")
-            else:
-                st.warning("No JSON files found in data/test_data")
-        else:
-            st.error("data/test_data directory not found")
-            
-    if test_data:
-        st.info(f"Loaded dataset: {dataset_name} ({len(test_data)} cases)")
-    
-    # 2. Select Models
-    st.subheader("2. Configuration")
-    
-    col_eval_conf1, col_eval_conf2 = st.columns(2)
-    
-    with col_eval_conf1:
-        available_models = ModelRegistry.list_models()
+    # Left Column: Test Dataset
+    with col1:
+        st.subheader("Test Dataset")
+        data_source = st.radio("Source", ["Repository", "Upload"], horizontal=True)
         
-        selected_models = st.multiselect(
-            "Select Models to Evaluate",
-            options=available_models,
-            default=[available_models[0]] if available_models else []
-        )
-        
-    with col_eval_conf2:
-        # Extraction Method for evaluation
-        eval_extraction_method = st.selectbox(
-            "Text Extraction Method (for text models)",
-            options=["pymupdf", "tesseract", "rapidocr", "docling"],
-            index=0,
-            help="This method will be used for all text-based models in the evaluation."
-        )
-    
-    ingest_data = st.checkbox(
-        "Re-ingest Documents", 
-        value=False,
-        help="If checked, the system will re-process all PDFs in the data/pdfs folder for each model. This is slow but ensures the index is fresh."
-    )
-    
-    # 3. Run Evaluation
-    if st.button("🚀 Run Evaluation", type="primary"):
-        if not test_data:
-            st.error("Please select or upload a test dataset.")
-        elif not selected_models:
-            st.error("Please select at least one model.")
+        if data_source == "Upload":
+            uf = st.file_uploader("Upload JSON", type=['json'])
+            if uf: 
+                test_data = json.load(uf)
+                dataset_name = uf.name
         else:
-            try:
-                # Initialize Evaluator
-                evaluator = Evaluator(test_data=test_data)
-                
-                # Run comparison
-                with st.spinner("Running evaluation... This may take a while."):
-                    results_df, detailed_results = evaluator.compare_models(
-                        selected_models, 
-                        extraction_method=eval_extraction_method,
-                        ingest=ingest_data
-                    )
-                
-                st.success("Evaluation Complete!")
-                
-                # Display Results
-                st.subheader("Results Table")
-                st.dataframe(results_df.style.highlight_max(axis=0, color='lightgreen'))
-                
-                # Download CSV
-                csv = results_df.to_csv().encode('utf-8')
-                st.download_button(
-                    "📥 Download Results CSV",
-                    csv,
-                    "evaluation_results.csv",
-                    "text/csv",
-                    key='download-csv'
-                )
-                
-                # Visualization
-                st.subheader("Performance Comparison")
-                
-                # Prepare data for chart
-                chart_data = results_df.reset_index().melt('index', var_name='Metric', value_name='Score')
-                chart_data.rename(columns={'index': 'Model'}, inplace=True)
-                
-                # Bar Chart
-                chart = alt.Chart(chart_data).mark_bar().encode(
-                    x=alt.X('Model', axis=alt.Axis(labelAngle=-45)),
-                    y='Score',
-                    color='Metric',
-                    column='Metric'
-                ).properties(
-                    width=200
-                )
-                
-                st.altair_chart(chart)
+            td_dir = Path("data/test_data")
+            if td_dir.exists():
+                files = sorted([f.name for f in td_dir.glob("*.json")])
+                sel = st.selectbox("Select File", files) if files else None
+                if sel:
+                    with open(td_dir / sel, encoding="utf-8") as f: test_data = json.load(f)
+                    dataset_name = sel
+    
+    # Right Column: Benchmark Config
+    with col2:
+        st.subheader("Run Benchmark")
+        target_models = st.multiselect("Models to Benchmark", ModelRegistry.list_models())
+        
+        st.write("") # Spacer
+        run_btn = st.button("Start Benchmark", type="primary", disabled=not (test_data and target_models))
+    
+    st.markdown("---")
 
+    if run_btn:
+        evaluator = Evaluator(test_data=test_data)
+        with st.spinner("Benchmarking..."):
+            try:
+                # Force ingest=False to use existing indices
+                results_df, detailed_results = evaluator.compare_models(target_models, ingest=False)
+
+                # Create columns for Table and Graph
+                res_col1, res_col2 = st.columns(2)
+                
+                with res_col1:
+                    st.subheader("Results Table")
+                    st.dataframe(results_df.style.highlight_max(axis=0, color='lightgreen'), use_container_width=True)
+                
+                with res_col2:
+                    st.subheader("Performance Chart")
+                    # Chart
+                    chart_data = results_df.reset_index().melt('index', var_name='Metric', value_name='Score')
+                    
+                    # Standard grouped bar chart using xOffset (visual grouping without faceting)
+                    # This scales much better in limited width columns
+                    chart = alt.Chart(chart_data).mark_bar().encode(
+                        x=alt.X('index', axis=alt.Axis(title=None, labelAngle=-45)),
+                        y=alt.Y('Score', scale=alt.Scale(domain=[0, 1])),
+                        color='Metric',
+                        xOffset='Metric', # Groups bars side-by-side within the model category
+                        tooltip=['index', 'Metric', 'Score']
+                    )
+                    st.altair_chart(chart, use_container_width=True)
+                
                 # Detailed Analysis
                 st.markdown("---")
                 st.subheader("📝 Detailed Case Analysis")
@@ -456,27 +671,31 @@ with tab3:
                 if dataset_name:
                     st.caption(f"Dataset: {dataset_name}")
 
-                # We assume all models ran on the same test data in the same order
-                if selected_models:
-                    # Use the first model to iterate through test cases
-                    first_model_results = detailed_results[selected_models[0]]
+                # Use the first model to iterate through test cases
+                if target_models:
+                    first_model_name = target_models[0]
+                    # The compare_models return format might key by model name if using the logic from app copy
+                    # Let's verify `detailed_results` structure. 
+                    # In app copy: detailed_results[model_name] is a list of results
+                    
+                    first_model_results = detailed_results[first_model_name]
                     
                     for i, case in enumerate(first_model_results):
                         query = case['query']
                         ground_truth = case['ground_truth']
                         
                         with st.expander(f"Case {i+1}: {query}", expanded=False):
-                            # Ground Truth Section
                             st.markdown("#### Expected Results (Ground Truth)")
                             for gt in ground_truth:
-                                st.markdown(f"- 📄 `{gt['pdf_name']}` (Page {gt['page_num']})")
+                                page_info = f"(Page {gt['page_num']})" if 'page_num' in gt else ""
+                                st.markdown(f"- 📄 `{gt['pdf_name']}` {page_info}")
                             
                             st.markdown("#### Model Predictions")
                             
                             # Create columns for side-by-side comparison
-                            cols = st.columns(len(selected_models))
+                            cols = st.columns(len(target_models))
                             
-                            for idx, model_name in enumerate(selected_models):
+                            for idx, model_name in enumerate(target_models):
                                 model_res = detailed_results[model_name][i]
                                 retrieved = model_res['retrieved']
                                 metrics = model_res['metrics']
@@ -484,25 +703,145 @@ with tab3:
                                 with cols[idx]:
                                     st.markdown(f"**{model_name}**")
                                     # Color code metrics
-                                    r_color = "green" if metrics['recall'] == 1.0 else "orange" if metrics['recall'] > 0 else "red"
-                                    st.markdown(f"Recall: :{r_color}[{metrics['recall']:.2f}] | MRR: {metrics['mrr']:.2f}")
+                                    r_val = metrics.get('recall', 0)
+                                    mrr_val = metrics.get('mrr', 0)
+                                    r_color = "green" if r_val == 1.0 else "orange" if r_val > 0 else "red"
+                                    st.markdown(f"Recall: :{r_color}[{r_val:.2f}] | MRR: {mrr_val:.2f}")
                                     
                                     for r in retrieved:
                                         # Check if relevant
                                         is_relevant = any(
-                                            gt['pdf_name'] == r['pdf_name'] and gt['page_num'] == r['page_num'] 
+                                            gt['pdf_name'] == r['pdf_name'] and 
+                                            gt.get('page_num') == r.get('page_num') 
                                             for gt in ground_truth
                                         )
                                         icon = "✅" if is_relevant else "❌"
                                         
                                         st.markdown(f"{icon} `{r['pdf_name']}` (p.{r['page_num']})")
                                         st.caption(f"Score: {r['score']:.4f}")
-                                        
-                                        # Show text snippet if available
-                                        if r.get('text'):
-                                            with st.expander("View Text"):
-                                                st.text(r['text'])
                 
             except Exception as e:
-                st.error(f"Evaluation failed: {str(e)}")
-                logger.error(f"Evaluation error: {e}")
+                st.error(f"Benchmark failed: {e}")
+                logger.error(f"Benchmark error: {e}", exc_info=True)
+
+    # --- Advanced: DPI Analysis ---
+    st.markdown("---")
+    st.subheader("🔬 Advanced: Multimodal DPI Sensitivity")
+    st.info("Analyze how image resolution (DPI) affects retrieval performance for multimodal models. Note: This will create separate indices for each DPI setting.")
+    
+    col_dpi1, col_dpi2 = st.columns(2)
+    
+    with col_dpi1:
+        # Filter for multimodal models only
+        multimodal_models = ModelRegistry.get_multimodal_models()
+        target_model_dpi = st.selectbox("Select Multimodal Model", multimodal_models, key="dpi_model_select")
+        
+        dpi_options = [72, 100, 150, 200, 300]
+        selected_dpis = st.multiselect("Select DPIs to Test", dpi_options, default=[72, 150], key="dpi_select")
+        
+    with col_dpi2:
+        st.write("") # Spacer
+        st.write("") # Spacer
+        run_dpi_btn = st.button("Run DPI Analysis", type="primary", disabled=not (test_data and target_model_dpi and selected_dpis), key="btn_run_dpi")
+        
+    if run_dpi_btn:
+        evaluator = Evaluator(test_data=test_data)
+        with st.spinner(f"Running DPI Analysis for {target_model_dpi}... This may take a while to process images."):
+            try:
+                # Run Evaluation
+                results_df, detailed_results = evaluator.evaluate_dpi_variants(target_model_dpi, selected_dpis)
+                
+                st.success("Analysis Complete!")
+                
+                # Create columns for Table and Graph
+                res_col1, res_col2 = st.columns(2)
+                
+                with res_col1:
+                    st.subheader("Results Table")
+                    st.dataframe(results_df.style.highlight_max(axis=0, color='lightgreen'), use_container_width=True)
+                
+                with res_col2:
+                    st.subheader("Performance Chart")
+                    # Chart
+                    chart_data = results_df.reset_index().melt('DPI', var_name='Metric', value_name='Score')
+                    
+                    chart = alt.Chart(chart_data).mark_line(point=True).encode(
+                        x=alt.X('DPI', axis=alt.Axis(title='Image Resolution (DPI)')),
+                        y=alt.Y('Score', scale=alt.Scale(domain=[0, 1.0])),
+                        color='Metric',
+                        tooltip=['DPI', 'Metric', 'Score']
+                    ).properties(
+                        title=f"Performance vs DPI: {target_model_dpi}"
+                    )
+                    st.altair_chart(chart, use_container_width=True)
+                
+                # Detailed Analysis
+                st.markdown("---")
+                st.subheader("📝 Detailed Case Analysis")
+                
+                if dataset_name:
+                    st.caption(f"Dataset: {dataset_name}")
+
+                # Show breakdown
+                # Since keys are DPI (int), we iterate through test cases
+                # Use the first DPI results as the base for iteration
+                if selected_dpis:
+                    first_dpi = selected_dpis[0]
+                    first_dpi_results = detailed_results[first_dpi]
+                    
+                    for i, case in enumerate(first_dpi_results):
+                        query = case['query']
+                        ground_truth = case['ground_truth']
+                        
+                        with st.expander(f"Case {i+1}: {query}", expanded=False):
+                            st.markdown("#### Expected Results")
+                            for gt in ground_truth:
+                                page_info = f"(Page {gt['page_num']})" if 'page_num' in gt else ""
+                                st.markdown(f"- 📄 `{gt['pdf_name']}` {page_info}")
+                            
+                            st.markdown("#### Model Predictions by DPI")
+                            
+                            cols = st.columns(len(selected_dpis))
+                            
+                            for idx, dpi in enumerate(selected_dpis):
+                                dpi_res = detailed_results[dpi][i]
+                                retrieved = dpi_res['retrieved']
+                                metrics = dpi_res['metrics']
+                                
+                                with cols[idx]:
+                                    st.markdown(f"**{dpi} DPI**")
+                                    # Color code metrics
+                                    r_val = metrics.get('recall', 0)
+                                    mrr_val = metrics.get('mrr', 0)
+                                    r_color = "green" if r_val == 1.0 else "orange" if r_val > 0 else "red"
+                                    st.markdown(f"Recall: :{r_color}[{r_val:.2f}] | MRR: {mrr_val:.2f}")
+                                    
+                                    for r in retrieved:
+                                        # Check if relevant
+                                        is_relevant = any(
+                                            gt['pdf_name'] == r['pdf_name'] and 
+                                            gt.get('page_num') == r.get('page_num') 
+                                            for gt in ground_truth
+                                        )
+                                        icon = "✅" if is_relevant else "❌"
+                                        
+                                        st.markdown(f"{icon} `{r['pdf_name']}` (p.{r['page_num']})")
+                                        st.caption(f"Score: {r['score']:.4f}")
+
+            except Exception as e:
+                st.error(f"DPI Analysis failed: {e}")
+                logger.error(f"DPI Analysis error: {e}", exc_info=True)
+
+# -----------------------------------------------------------------------------
+# Main Router
+# -----------------------------------------------------------------------------
+def main():
+    if selected_page == "Search":
+        render_search()
+    elif selected_page == "Document Management":
+        render_management()
+    elif selected_page == "Evaluation":
+        render_evaluation()
+
+if __name__ == "__main__":
+    main()

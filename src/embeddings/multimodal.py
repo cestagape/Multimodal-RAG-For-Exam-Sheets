@@ -2,7 +2,11 @@ import torch
 from PIL import Image
 from typing import List, Union, Any
 import numpy as np
+import logging
+import gc
 from .base import EmbeddingModel
+
+logger = logging.getLogger(__name__)
 
 class ColPaliModel(EmbeddingModel):
     def __init__(self, model_name: str = "vidore/colpali-v1.2", device: str = "cpu"):
@@ -12,18 +16,30 @@ class ColPaliModel(EmbeddingModel):
         self.processor = None
 
     def load_model(self):
-        from colpali_engine.models.paligemma_colbert_architecture import ColPali
-        from transformers import AutoProcessor
+        logger.info(f"Loading ColPaliModel: {self.model_name} on {self.device}...")
+        from colpali_engine.models import ColPali, ColPaliProcessor
+        import os
+        from pathlib import Path
+
+        # Check for local model
+        sanitized_name = self.model_name.replace("/", "_").replace("\\", "_")
+        local_path = Path("data") / "models" / sanitized_name
+        
+        model_name_or_path = self.model_name
+        if local_path.exists():
+            logger.info(f"Found local model at {local_path}, using specific path.")
+            model_name_or_path = str(local_path)
 
         dtype = torch.bfloat16 if self.device == "cuda" else torch.float32
         
         self.model = ColPali.from_pretrained(
-            self.model_name,
+            model_name_or_path,
             torch_dtype=dtype
         ).eval()
         self.model = self.model.to(self.device)
         
-        self.processor = AutoProcessor.from_pretrained(self.model_name)
+        self.processor = ColPaliProcessor.from_pretrained(model_name_or_path)
+        logger.info(f"ColPaliModel {self.model_name} loaded successfully.")
 
     def embed_documents(self, documents: List[Image.Image]) -> np.ndarray:
         """
@@ -32,14 +48,44 @@ class ColPaliModel(EmbeddingModel):
             Returns:
                 Numpy array of embeddings (n_images, embedding_dim)
         """
-        if self.model is None:
+        if self.model is None or self.processor is None:
             self.load_model()
             
+        embeddings_list = []
+        batch_size = 1 # Minimum batch size for safety on limited hardware
+        
+        logger.info(f"Embedding {len(documents)} images with batch size {batch_size}")
+
+        iterator = range(0, len(documents), batch_size)
+        try:
+            from tqdm import tqdm
+            iterator = tqdm(iterator, desc="Embedding Pages", unit="batch")
+        except ImportError:
+            pass
+
         with torch.no_grad():
-            batch_images = self.processor.process_images(documents).to(self.model.device)
-            image_embeddings = self.model(**batch_images)
-            # Move to CPU and convert to numpy
-            return image_embeddings.cpu().float().numpy()
+            for i in iterator:
+                batch_docs = documents[i : i + batch_size]
+                
+                # Process images
+                batch_images = self.processor.process_images(batch_docs).to(self.model.device)
+                
+                # Forward pass
+                image_embeddings = self.model(**batch_images)
+                
+                # Move to CPU and convert to numpy
+                embeddings_list.append(image_embeddings.cpu().float().numpy())
+                
+                # Explicit memory cleanup
+                del batch_images
+                del image_embeddings
+                if self.device == "cuda":
+                    torch.cuda.empty_cache()
+                gc.collect()
+
+        if embeddings_list:
+            return np.concatenate(embeddings_list, axis=0)
+        return np.array([])
 
     def embed_query(self, query: str) -> np.ndarray:
         """
@@ -48,7 +94,7 @@ class ColPaliModel(EmbeddingModel):
             Returns:
                 Numpy array of embedding (embedding_dim,)
         """
-        if self.model is None:
+        if self.model is None or self.processor is None:
             self.load_model()
             
         with torch.no_grad():

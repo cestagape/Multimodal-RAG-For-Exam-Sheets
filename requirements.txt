@@ -1,6 +1,5 @@
 # Core dependencies
 numpy>=1.24.0
-scipy>=1.10.0
 
 # PDF processing
 PyMuPDF>=1.23.0
@@ -23,10 +22,6 @@ colpali-engine>=0.2.0
 # OCR
 pytesseract>=0.3.10
 
-# UI (choose one or both)
-gradio>=4.0.0
+# UI
 streamlit>=1.28.0
 altair>=5.0.0
-
-# Optional: Progress bars
-tqdm>=4.65.0
