@@ -1,0 +1,256 @@
+[
+  {
+    "query": "What are the minimum and maximum numbers of elements in a heap of height h?",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP.pdf", "page_num": 1 }
+    ]
+  },
+  {
+    "query": "Explain briefly why the array with values [23; 17; 14; 6; 13; 10; 1; 5; 7; 12] is (is not) a max-heap.",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP.pdf", "page_num": 1 }
+    ]
+  },
+  {
+    "query": "Insert integer keys A = [67, 13, 49, 24, 40, 33, 58] in order into a hash table of size 9 using the hash function h(k) = (11k + 4) mod 9. Collisions should be resolved via chaining.",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP.pdf", "page_num": 2 }
+    ]
+  },
+  {
+    "query": "Explain why the use of the functions f1(x) = digit sum of x and f2(x) = floor(x/m) mod m as hashing functions for a hash table of size m (where m is prime) is problematic.",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP.pdf", "page_num": 2 }
+    ]
+  },
+  {
+    "query": "What is the running time of BFS if we represent its input graph by an adjacency matrix and modify the algorithm to handle this form of input?",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-1.pdf", "page_num": 1 }
+    ]
+  },
+  {
+    "query": "Does the BFS tree depend on the ordering of the adjacency lists? Explain by giving an example.",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-1.pdf", "page_num": 1 }
+    ]
+  },
+  {
+    "query": "Give a counterexample to the conjecture that if a directed graph G contains a path from u to v, and if u.vt < v.vt in a depth-first search, then v is a descendant of u in the depth-first tree.",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-1.pdf", "page_num": 2 }
+    ]
+  },
+  {
+    "query": "How can the number of strongly connected components of a graph change (increase, decrease or stay the same) if a new edge is added?",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-1.pdf", "page_num": 4 }
+    ]
+  },
+  {
+    "query": "Would it be beneficial if we use top-down dynamic programming with memoization in merge-sort? Explain briefly why or why not.",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-2.pdf", "page_num": 1 }
+    ]
+  },
+  {
+    "query": "We want to compute the Levenshtein edit distance between Frodo and Gondor. What is the minimum edit distance between Frodo and Gondor?",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-2.pdf", "page_num": 1 }
+    ]
+  },
+  {
+    "query": "Suppose two friends live in different cities on a map. Formulate this problem by giving (a) initial state, (b) goal test, (c) successor function, and (d) cost function.",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-3.pdf", "page_num": 1 }
+    ]
+  },
+  {
+    "query": "Apply the A* algorithm to the graph with nodes s, t, y, z, x and heuristics h(s) = 9, h(t) = 1, h(y) = 4, h(z) = 13, h(x) = 0 to find the shortest path and total cost from s to x.",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-3.pdf", "page_num": 3 },
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-3.pdf", "page_num": 4 }
+    ]
+  },
+  {
+    "query": "Define the 0-1 knapsack problem as a discrete constrained optimization problem.",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-4.pdf", "page_num": 1 }
+    ]
+  },
+  {
+    "query": "How does simulated annealing escape local optima?",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-4.pdf", "page_num": 2 }
+    ]
+  },
+  {
+    "query": "How many solutions does the map coloring problem from lecture 18 have? How many if only two colors are allowed?",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-4.pdf", "page_num": 2 }
+    ]
+  },
+  {
+    "query": "Explain the terms symbolism and connectionism. What are the differences?",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-5.pdf", "page_num": 1 }
+    ]
+  },
+  {
+    "query": "Minimize the function f(x) = 3x³ + 6x² + x − 3 using Newton's method. Your initial parameter value is set to x(0) = 1. Computing the first four iterations is sufficient.",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-5.pdf", "page_num": 2 }
+    ]
+  },
+  {
+    "query": "Describe the three machine learning paradigms and explain their differences.",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-6.pdf", "page_num": 1 },
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-6.pdf", "page_num": 2 }
+    ]
+  },
+  {
+    "query": "Given the training examples, compute the following probabilities without and with Laplace smoothing for Naive Bayes: P(Yes), P(No), P(Macao|Yes), P(Tokyo|Yes), P(Shanghai|Yes).",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-6.pdf", "page_num": 3 }
+    ]
+  },
+  {
+    "query": "P2: Sorting — Write the pseudocode of merge sort.",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Probeklausur.pdf", "page_num": 5 }
+    ]
+  },
+  {
+    "query": "Was sind die minimale und maximale Anzahl von Elementen in einem Heap der Höhe h?",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP.pdf", "page_num": 1 }
+    ]
+  },
+  {
+    "query": "Fügen Sie die ganzzahligen Schlüssel A = [67, 13, 49, 24, 40, 33, 58] der Reihe nach in eine Hashtabelle der Größe 9 ein, mithilfe der Hashfunktion h(k) = (11k + 4) mod 9. Kollisionen sollen durch Verkettung gelöst werden.",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP.pdf", "page_num": 2 }
+    ]
+  },
+  {
+    "query": "Wie lautet die Laufzeit von BFS, wenn der Eingabegraph durch eine Adjazenzmatrix dargestellt wird und der Algorithmus entsprechend angepasst wird?",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-1.pdf", "page_num": 1 }
+    ]
+  },
+  {
+    "query": "Hängt der BFS-Baum von der Reihenfolge der Adjazenzlisten ab? Erläutern Sie dies anhand eines Beispiels.",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-1.pdf", "page_num": 1 }
+    ]
+  },
+  {
+    "query": "Geben Sie ein Gegenbeispiel für die Vermutung, dass v ein Nachkomme von u im Tiefensuchbaum ist, wenn u.vt < v.vt gilt und ein gerichteter Pfad von u nach v existiert.",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-1.pdf", "page_num": 2 }
+    ]
+  },
+  {
+    "query": "Zeigen Sie die Reihenfolge der Knoten, die durch die topologische Sortierung erzeugt wird, wenn sie auf dem gegebenen Graphen ausgeführt wird. Geben Sie Start- und Endzeiten für jeden Knoten an.",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-1.pdf", "page_num": 2 },
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-1.pdf", "page_num": 3 }
+    ]
+  },
+  {
+    "query": "Finden Sie den kürzesten Pfad von Knoten e nach Knoten h mithilfe des Bellman-Ford-Algorithmus auf dem gegebenen Graphen.",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-1.pdf", "page_num": 5 },
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-1.pdf", "page_num": 6 }
+    ]
+  },
+  {
+    "query": "Wir möchten die Levenshtein-Editierdistanz zwischen Frodo und Gondor berechnen. Was sind die Kosten für Einfügung, Löschung und Ersetzung beim Teilproblem G und Frod?",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-2.pdf", "page_num": 1 }
+    ]
+  },
+  {
+    "query": "Entwerfen Sie einen dynamischen Programmieralgorithmus für das Zwei-Spieler-Spiel, bei dem Spieler abwechselnd Objekte vom Anfang oder Ende einer Reihe nehmen, um den maximalen Wert für den ersten Spieler zu bestimmen.",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-2.pdf", "page_num": 2 },
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-2.pdf", "page_num": 3 }
+    ]
+  },
+  {
+    "query": "Angenommen, zwei Freunde leben in verschiedenen Städten auf einer Karte. Formulieren Sie das Problem mit (a) Anfangszustand, (b) Zieltest, (c) Nachfolgerfunktion und (d) Kostenfunktion.",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-3.pdf", "page_num": 1 }
+    ]
+  },
+  {
+    "query": "Welche der Heuristikfunktionen D(i,j), 2×D(i,j) und D(i,j)/2 sind für das Zwei-Freunde-Problem zulässig (optimistisch)? Beweisen Sie dies oder geben Sie ein Gegenbeispiel.",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-3.pdf", "page_num": 1 },
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-3.pdf", "page_num": 2 }
+    ]
+  },
+  {
+    "query": "Sie haben ein 8-Liter-Glas voll Wasser und zwei leere Gläser mit 5- und 3-Liter-Fassungsvermögen. Formulieren Sie das Umfüllproblem mit Anfangszustand, Zieltest und Nachfolgerfunktion.",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-3.pdf", "page_num": 2 }
+    ]
+  },
+  {
+    "query": "Wie unterscheidet sich die Zustandsraumsuche von diskreten Optimierungsproblemen mit Einschränkungen hinsichtlich Ausgangspunkt, Übergängen und Zielsetzung?",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-4.pdf", "page_num": 1 }
+    ]
+  },
+  {
+    "query": "Wie entkommt der genetische Algorithmus lokalen Optima?",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-4.pdf", "page_num": 2 }
+    ]
+  },
+  {
+    "query": "Erklären Sie, warum die Wahl der am stärksten eingeschränkten Variable, aber des am wenigsten einschränkenden Wertes als gute Heuristik für Constraint-Satisfaction-Probleme gilt.",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-4.pdf", "page_num": 3 }
+    ]
+  },
+  {
+    "query": "Erklären Sie die Begriffe Symbolismus und Konnektionismus. Was sind die Unterschiede?",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-5.pdf", "page_num": 1 }
+    ]
+  },
+  {
+    "query": "Minimieren Sie die Funktion f(x) = 3x³ + 6x² + x − 3 mit dem Gradientenabstiegsverfahren mit Lernrate η = 0,1, ausgehend von x(0) = 1. Die ersten vier Iterationen sind ausreichend.",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-5.pdf", "page_num": 2 }
+    ]
+  },
+  {
+    "query": "Beschreiben Sie die drei Paradigmen des maschinellen Lernens (überwachtes, unüberwachtes und bestärkendes Lernen) und erklären Sie deren Unterschiede.",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-6.pdf", "page_num": 1 },
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-6.pdf", "page_num": 2 }
+    ]
+  },
+  {
+    "query": "Was sind Unteranpassung (Underfitting) und Überanpassung (Overfitting) und wie kann man sie mithilfe von Lernkurven erkennen?",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-6.pdf", "page_num": 2 }
+    ]
+  },
+  {
+    "query": "Berechnen Sie die binäre Kreuzentropie-Verlustfunktion für die zwei Sätze mit dem gegebenen Parametervektor w und den wahren Labels y1 = 0 und y2 = 1.",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-6.pdf", "page_num": 4 },
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-6.pdf", "page_num": 5 }
+    ]
+  },
+  {
+    "query": "Schreiben Sie den Pseudocode von Merge Sort.",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Probeklausur.pdf", "page_num": 5 }
+    ]
+  }
+]

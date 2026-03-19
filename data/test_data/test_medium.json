@@ -1,0 +1,180 @@
+[
+  {
+    "query": "If a new directed edge is introduced between two existing vertices in a graph, explain how the number of strongly connected components could increase, decrease, or remain unchanged. Provide an example for each possible outcome.",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-1.pdf", "page_num": 4 }
+    ]
+  },
+  {
+    "query": "Construct a directed graph to refute the claim that in a DFS, if there is a path from u to v and u is discovered before v, then v must appear as a descendant of u in the DFS forest.",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-1.pdf", "page_num": 2 }
+    ]
+  },
+  {
+    "query": "Design an efficient algorithm that counts all simple paths between two given vertices in a directed acyclic graph. Describe the key idea and state the time complexity of your approach.",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-1.pdf", "page_num": 3 },
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-1.pdf", "page_num": 4 }
+    ]
+  },
+  {
+    "query": "Trace the execution of the Bellman-Ford algorithm on the weighted directed graph with vertices a–h. Fill in the distance table for each relaxation round and report the shortest path from e to h.",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-1.pdf", "page_num": 5 },
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-1.pdf", "page_num": 6 }
+    ]
+  },
+  {
+    "query": "Write an implementation of the Levenshtein edit distance algorithm using dynamic programming with memoization.",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-2.pdf", "page_num": 2 }
+    ]
+  },
+  {
+    "query": "In computing the edit distance between 'Frodo' and 'Gondor', what are the individual costs of insertion, deletion, and substitution at the sub-problem comparing the prefix 'G' to the prefix 'Frod'?",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-2.pdf", "page_num": 1 }
+    ]
+  },
+  {
+    "query": "For a two-player sequential game where players take turns removing an item from either end of a sequence of n objects, formulate a dynamic programming recurrence relation for the maximum value the first player can collect, and specify the base cases.",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-2.pdf", "page_num": 2 },
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-2.pdf", "page_num": 3 }
+    ]
+  },
+  {
+    "query": "Trace the A* search algorithm step by step on the graph with nodes s, y, t, z, x. Show how the open list and visited set evolve in each iteration until the goal state x is reached.",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-3.pdf", "page_num": 3 },
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-3.pdf", "page_num": 4 }
+    ]
+  },
+  {
+    "query": "For the two-friends map problem, which of the straight-line distance heuristics h(i,j) = D(i,j), h(i,j) = 2·D(i,j), or h(i,j) = D(i,j)/2 are admissible? Either prove admissibility or provide a counterexample.",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-3.pdf", "page_num": 1 },
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-3.pdf", "page_num": 2 }
+    ]
+  },
+  {
+    "query": "What internal mechanisms do temperature-schedule-based and population-based metaheuristic algorithms use to avoid getting trapped in locally optimal solutions?",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-4.pdf", "page_num": 2 }
+    ]
+  },
+  {
+    "query": "Formulate the problem of placing k knights on an n×n chessboard such that no two knights attack each other as a constraint satisfaction problem. Define the variables, domains, and all relevant constraints.",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-4.pdf", "page_num": 3 }
+    ]
+  },
+  {
+    "query": "In what ways does goal-directed search for an optimal path differ from finding any feasible assignment in a problem where all valid solutions are considered equally good?",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-4.pdf", "page_num": 1 }
+    ]
+  },
+  {
+    "query": "Compare state space search problems and constraint satisfaction problems in terms of the type of problem being solved, how states are represented, and how transitions between states are defined.",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-4.pdf", "page_num": 2 }
+    ]
+  },
+  {
+    "query": "What is the fundamental difference between AI approaches that encode expert knowledge in explicit logical rules versus those that adjust numerical parameters by learning from labeled training examples?",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-5.pdf", "page_num": 1 }
+    ]
+  },
+  {
+    "query": "Apply Newton's method to find a local minimum of a cubic polynomial, computing the first four iteration steps from the given initial value x(0) = 1. What happens if you start from x(0) = −2 instead?",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-5.pdf", "page_num": 2 }
+    ]
+  },
+  {
+    "query": "For both Python implementations that find the most frequently occurring integer in an array of n positive integers with maximum value k, analyze the worst-case and expected running times in Landau notation.",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP.pdf", "page_num": 3 },
+      { "pdf_name": "AKIDS1_Exercises_WueNLP.pdf", "page_num": 4 }
+    ]
+  },
+  {
+    "query": "Analyze the two hash function proposals for integer keys in a prime-size table: the digit-sum function and the floor-based modular function. Why does each lead to poor key distribution or excessive collisions?",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP.pdf", "page_num": 2 }
+    ]
+  },
+  {
+    "query": "Explain the differences between supervised learning, unsupervised learning, and reinforcement learning with respect to the type of data used, what is learned, and where the supervision signal comes from.",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-6.pdf", "page_num": 1 },
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-6.pdf", "page_num": 2 }
+    ]
+  },
+  {
+    "query": "Calculate the binary cross-entropy loss for the sentences 'Daenerys's dragon spit fire' and 'Frodo carried the ring forged in fire', given the weight vector w and true labels y1 = 0 and y2 = 1.",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-6.pdf", "page_num": 4 },
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-6.pdf", "page_num": 5 }
+    ]
+  },
+  {
+    "query": "Use the ID3 algorithm to construct a decision tree for predicting PlayTennis from the Outlook, Temperature, Humidity, and Wind features. Show the information gain calculations to justify each split.",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-6.pdf", "page_num": 5 },
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-6.pdf", "page_num": 6 }
+    ]
+  },
+  {
+    "query": "In the 8-puzzle problem solved with A*, which of the three heuristics — counting misplaced tiles, summing Manhattan distances, or always predicting 3 remaining moves — are admissible, and which dominates the others?",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Probeklausur.pdf", "page_num": 3 }
+    ]
+  },
+  {
+    "query": "Calculate the entropy of the credit approval label and determine which feature (Gender, Age, or Income) yields the highest information gain for use as the root node of a decision tree.",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Probeklausur.pdf", "page_num": 7 }
+    ]
+  },
+  {
+    "query": "Apply the partially mapped crossover operator to the chromosomes [1 2 | 3 4 | 5 6] and [3 5 | 4 6 | 2 1] in a genetic algorithm solving a 6-city traveling salesman problem.",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Probeklausur.pdf", "page_num": 4 }
+    ]
+  },
+  {
+    "query": "Starting from x(0) = (0, 1) with step size η = 1/6, perform one iteration of gradient descent to minimize f(x1, x2) = 3x1² − 2x2³ + x1·x2 and determine the resulting point x(1).",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Probeklausur.pdf", "page_num": 5 }
+    ]
+  },
+  {
+    "query": "Trace Dijkstra's shortest path algorithm on the given graph starting from node s. In each iteration, indicate which nodes have their final shortest distance determined.",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Probeklausur.pdf", "page_num": 6 }
+    ]
+  },
+  {
+    "query": "Define a consistent heuristic. Is the heuristic used in the A* map problem (finding the path from M to Z) consistent? Justify your answer.",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Probeklausur.pdf", "page_num": 7 }
+    ]
+  },
+  {
+    "query": "Using a hash table with m buckets and hash function h(key) = key % m, what is the maximum number of distinct keys that can be stored without any collision occurring?",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Probeklausur.pdf", "page_num": 2 },
+      { "pdf_name": "AKIDS1_Probeklausur.pdf", "page_num": 3 }
+    ]
+  },
+  {
+    "query": "Examine the binary tree given in the exam and determine whether it satisfies the max-heap property, the min-heap property, or the binary search tree property. Explain your reasoning.",
+    "relevant_pages": [
+      { "pdf_name": "AKIDS1_Probeklausur.pdf", "page_num": 3 }
+    ]
+  }
+]
