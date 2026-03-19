@@ -92,33 +92,33 @@ Each entry contains a natural language query and one or more ground-truth pages.
 
 ---
 
-### Hard Dataset (`test_hard.json`) — 13 queries
+### Hard Dataset (`test_hard.json`) — 12 queries
 
-**Purpose:** Tests **visual retrieval ability**. These queries can only be answered correctly by a model that can interpret the diagrams, graphs, and tables embedded as images in the PDFs. Text-only models are expected to struggle here, while multimodal models (ColPali) should excel.
+**Purpose:** Tests **visual retrieval ability**. These queries target pages where the key content is a diagram, graph, or figure that is not fully recoverable from extracted text alone. Text-only models are expected to struggle here, while multimodal models (ColPali) should excel.
 
 **Design principles:**
-- Every query requires reading a **visual element** (a drawn graph, a plotted function, a game tree, a map, a binary tree, a table structure) that is not fully recoverable from extracted text alone.
+- Every query requires reading a **visual element** (a drawn graph, a plotted function, a game tree, a map, a binary tree) that is not fully recoverable from extracted text alone.
+- Queries are phrased as natural descriptions of what is being searched for — not as questions to answer about the visual.
 - Several queries are deliberately designed to **disambiguate visually similar content** across documents:
-  - The 5-node A* graph (WueNLP-3 p.3) vs. the larger Dijkstra graph (Probeklausur p.6)
+  - The small A* graph (WueNLP-3 p.3) vs. the larger Dijkstra graph (Probeklausur p.6)
   - The valid max-heap tree (WueNLP p.1) vs. the binary tree that is neither min- nor max-heap (Probeklausur p.3)
-  - The directed graph containing the "Topological Sort" section header (WueNLP-1 p.2) vs. the actual drawn graph (WueNLP-1 p.3)
-  - The gradient descent exercise with function plot (WueNLP-5 p.2) vs. the one without a plot (Probeklausur p.5)
-- Some queries reference visual attributes directly ("blue heuristic scores", "source node S", "exactly five nodes") to make the visual nature of the answer explicit.
+  - The page containing the "Topological Sort" section header (WueNLP-1 p.2) vs. the page with the actual drawn graph (WueNLP-1 p.3)
+  - The gradient descent exercise with a function plot (WueNLP-5 p.2) vs. the one without a plot (Probeklausur p.5)
+- The game tree query (Probeklausur p.4) references leaf node colors — a purely visual attribute absent from extracted text.
 
 **Summary of queries:**
-- Decision tree structure (PlayTennis visual tree, WueNLP-6 p.6)
-- CSP constraint graph with vertices T–Z (WueNLP-4 p.3)
-- Exam binary tree heap property assessment (Probeklausur p.3)
-- A* map from M to Z — road network (Probeklausur p.6)
-- Minimax game tree with dual-color heuristics (Probeklausur p.4)
-- Topological sort directed graph — 14 vertices (WueNLP-1 p.3)
-- Bellman-Ford directed graph with negative edges (WueNLP-1 p.5)
-- A* 5-node undirected weighted graph (WueNLP-3 p.3)
-- Gradient descent on a plotted function curve (WueNLP-5 p.2)
-- Max-heap binary tree array representation (WueNLP p.1)
-- Non-heap binary tree from exam (Probeklausur p.3)
-- Dijkstra directed weighted graph with source S (Probeklausur p.6)
-- Backward chaining conflict-resolution table (WueNLP-5 p.1–2)
+- Decision tree diagram for PlayTennis classification (WueNLP-6 p.6)
+- Undirected constraint graph for graph coloring CSP (WueNLP-4 p.3)
+- Binary tree figure to assess heap/BST properties — exam (Probeklausur p.3)
+- State space search map with goal city Z (Probeklausur p.6)
+- Game tree with dual-color leaf heuristics (Probeklausur p.4)
+- Directed graph for topological sort with per-vertex timestamps (WueNLP-1 p.3)
+- Directed weighted graph with negative edge weights — Bellman-Ford (WueNLP-1 p.5)
+- Small undirected weighted graph for A* / greedy best-first search (WueNLP-3 p.3)
+- Mathematical function plotted as curve — gradient descent minimization (WueNLP-5 p.2)
+- Binary tree with parent ≥ children property — array representation and root deletion (WueNLP p.1)
+- Binary tree satisfying neither max-heap nor min-heap property (Probeklausur p.3)
+- Directed weighted graph with source node S — Dijkstra (Probeklausur p.6)
 
 ---
 
@@ -128,8 +128,8 @@ Each entry contains a natural language query and one or more ground-truth pages.
 |---|---|---|---|---|
 | Easy | 40 | EN + DE (~50/50) | 1.1 | Multilingual surface matching |
 | Medium | 28 | EN | 1.4 | Semantic understanding, paraphrase matching |
-| Hard | 13 | EN | 1.2 | Visual interpretation, content disambiguation |
-| **Total** | **81** | | | |
+| Hard | 12 | EN | 1.0 | Visual interpretation, content disambiguation |
+| **Total** | **80** | | | |
 
 ---
 

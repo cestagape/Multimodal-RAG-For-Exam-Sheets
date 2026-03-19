@@ -1,82 +1,74 @@
 [
   {
-    "query": "What is the structure of the fully developed decision tree for predicting PlayTennis? Which attribute is at the root, and what are the predictions at each leaf?",
+    "query": "Decision tree diagram for the PlayTennis classification problem",
     "relevant_pages": [
-      { "pdf_name": "AKIDS1_Exercises_WueNLP-6.pdf", "page_num": 6 },
-      { "pdf_name": "AKIDS1_Exercises_WueNLP-6.pdf", "page_num": 5 }
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-6.pdf", "page_num": 6 }
     ]
   },
   {
-    "query": "In the CSP graph coloring exercise with vertices T, U, V, W, X, Y, Z, what edges does the constraint graph contain? Which vertices are adjacent to each other?",
+    "query": "Undirected constraint graph for the graph coloring CSP exercise",
     "relevant_pages": [
       { "pdf_name": "AKIDS1_Exercises_WueNLP-4.pdf", "page_num": 3 }
     ]
   },
   {
-    "query": "The exam contains a binary tree with 7 nodes. Does this tree satisfy the max-heap property? What is the array representation of this tree?",
+    "query": "Binary tree figure to assess heap and BST properties in the mock exam",
     "relevant_pages": [
       { "pdf_name": "AKIDS1_Probeklausur.pdf", "page_num": 3 }
     ]
   },
   {
-    "query": "Find the map used for the A* state space search in the exam. Which nodes and road connections does it contain, given that the goal is to travel from M to Z?",
+    "query": "State space search map with goal city Z",
     "relevant_pages": [
       { "pdf_name": "AKIDS1_Probeklausur.pdf", "page_num": 6 }
     ]
   },
   {
-    "query": "In the game tree shown in the exam, MAX uses blue heuristic scores and MIN uses red heuristic scores at the leaf nodes. Starting from the root with MAX to move and each player searching two moves ahead, what is the final utility for MAX?",
+    "query": "Adversarial search game tree with leaf heuristic scores shown in two different colors for each player",
     "relevant_pages": [
       { "pdf_name": "AKIDS1_Probeklausur.pdf", "page_num": 4 }
     ]
   },
   {
-    "query": "Show the directed graph used for topological sorting with vertices m, n, o, p, q, r, s, t, u, v, w, x, y, z, and list the vertices in descending order of finish time.",
+    "query": "Directed graph for topological sort with start and finish times recorded per vertex",
     "relevant_pages": [
       { "pdf_name": "AKIDS1_Exercises_WueNLP-1.pdf", "page_num": 3 }
     ]
   },
   {
-    "query": "Find the directed weighted graph used in the Bellman-Ford shortest path exercise. What are the edge weights, and which edges have negative weights?",
+    "query": "Directed weighted graph with negative edge weights for a shortest path algorithm",
     "relevant_pages": [
       { "pdf_name": "AKIDS1_Exercises_WueNLP-1.pdf", "page_num": 5 }
     ]
   },
   {
-    "query": "What is the structure of the small undirected weighted graph with exactly five nodes used for the A* and Greedy Best-First Search exercises? List all edges and their weights.",
+    "query": "Small undirected weighted graph for A* and greedy best-first search",
     "relevant_pages": [
       { "pdf_name": "AKIDS1_Exercises_WueNLP-3.pdf", "page_num": 3 }
     ]
   },
   {
-    "query": "A function is plotted as a graph in the exercise sheet. Using gradient descent with learning rate η = 0.1 and initial value x(0) = 1, minimize this function and trace the first four steps along the curve.",
+    "query": "Mathematical function plotted as a curve to be minimized using gradient descent",
     "relevant_pages": [
       { "pdf_name": "AKIDS1_Exercises_WueNLP-5.pdf", "page_num": 2 }
     ]
   },
   {
-    "query": "The exercise sheet shows a binary tree where every node's stored key is greater than or equal to the keys of its children. State the array representation of this tree before and after deleting the root.",
+    "query": "Binary tree where every parent node's value is greater than or equal to its children's values, with array representation and root deletion",
     "relevant_pages": [
       { "pdf_name": "AKIDS1_Exercises_WueNLP.pdf", "page_num": 1 }
     ]
   },
   {
-    "query": "A binary tree with 7 nodes is shown in the exam. Identify a specific node whose key violates both the max-heap and min-heap property relative to its parent or children.",
+    "query": "Binary tree satisfying neither the max-heap nor the min-heap property",
     "relevant_pages": [
       { "pdf_name": "AKIDS1_Probeklausur.pdf", "page_num": 3 }
     ]
   },
   {
-    "query": "Find the directed weighted graph shown in the exam for the Dijkstra algorithm exercise. What are the nodes and edge weights, with the source node being S?",
+    "query": "Directed weighted graph with source node S for Dijkstra's shortest path algorithm",
     "relevant_pages": [
       { "pdf_name": "AKIDS1_Probeklausur.pdf", "page_num": 6 }
-    ]
-  },
-  {
-    "query": "Fill out the backward chaining conflict-resolution table for the fruit expert system with the following observations: fruit type is tree, shape is circular, diameter less than 10cm, color is green, number of seeds greater than 1. Conflict resolution is done by taking the rule with the larger number.",
-    "relevant_pages": [
-      { "pdf_name": "AKIDS1_Exercises_WueNLP-5.pdf", "page_num": 1 },
-      { "pdf_name": "AKIDS1_Exercises_WueNLP-5.pdf", "page_num": 2 }
     ]
   }
 ]
