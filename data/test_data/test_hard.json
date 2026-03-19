@@ -21,8 +21,7 @@
   {
     "query": "Find the map used for the A* state space search in the exam. Which nodes and road connections does it contain, given that the goal is to travel from M to Z?",
     "relevant_pages": [
-      { "pdf_name": "AKIDS1_Probeklausur.pdf", "page_num": 6 },
-      { "pdf_name": "AKIDS1_Probeklausur.pdf", "page_num": 7 }
+      { "pdf_name": "AKIDS1_Probeklausur.pdf", "page_num": 6 }
     ]
   },
   {

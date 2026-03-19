@@ -161,8 +161,7 @@
   {
     "query": "Finden Sie den kürzesten Pfad von Knoten e nach Knoten h mithilfe des Bellman-Ford-Algorithmus auf dem gegebenen Graphen.",
     "relevant_pages": [
-      { "pdf_name": "AKIDS1_Exercises_WueNLP-1.pdf", "page_num": 5 },
-      { "pdf_name": "AKIDS1_Exercises_WueNLP-1.pdf", "page_num": 6 }
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-1.pdf", "page_num": 5 }
     ]
   },
   {
@@ -212,7 +211,7 @@
   {
     "query": "Erklären Sie, warum die Wahl der am stärksten eingeschränkten Variable, aber des am wenigsten einschränkenden Wertes als gute Heuristik für Constraint-Satisfaction-Probleme gilt.",
     "relevant_pages": [
-      { "pdf_name": "AKIDS1_Exercises_WueNLP-4.pdf", "page_num": 3 }
+      { "pdf_name": "AKIDS1_Exercises_WueNLP-4.pdf", "page_num": 2 }
     ]
   },
   {
