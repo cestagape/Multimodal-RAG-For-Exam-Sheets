@@ -8,6 +8,7 @@ import pandas as pd
 import altair as alt
 from pathlib import Path
 import warnings
+import time
 
 from src import PDFRetrievalSystem
 from src.evaluator import Evaluator
@@ -18,6 +19,39 @@ from src.ui_utils import get_pdf_cover, get_base64_pdf, get_pdf_page_image
 warnings.filterwarnings('ignore', message='.*ScriptRunContext.*')
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+
+def _highlight_max_contrast(column: pd.Series):
+    if not pd.api.types.is_numeric_dtype(column):
+        return [""] * len(column)
+    is_max = column == column.max()
+    return [
+        "background-color: #1f7a3d; color: #ffffff; font-weight: 700;"
+        if flag
+        else "background-color: #111827; color: #e5e7eb;"
+        for flag in is_max
+    ]
+
+
+def style_eval_results_table(df: pd.DataFrame):
+    if df is None or df.empty:
+        return df
+
+    numeric_cols = list(df.select_dtypes(include="number").columns)
+
+    styler = (
+        df.style
+        .format({col: "{:.4f}" for col in numeric_cols})
+        .set_table_styles([
+            {"selector": "th", "props": [("color", "#f9fafb"), ("font-weight", "700")]},
+            {"selector": "td", "props": [("padding", "0.35rem 0.55rem")]},
+        ])
+    )
+
+    if numeric_cols:
+        styler = styler.apply(_highlight_max_contrast, axis=0, subset=numeric_cols)
+
+    return styler
 
 # -----------------------------------------------------------------------------
 # Configuration & CSS
@@ -629,6 +663,53 @@ def render_management():
 # -----------------------------------------------------------------------------
 def render_evaluation():
     st.header("📊 Evaluation Dashboard")
+
+    if "dpi_analysis_result" not in st.session_state:
+        st.session_state.dpi_analysis_result = None
+
+    if "indexing_timing_result" not in st.session_state:
+        st.session_state.indexing_timing_result = []
+
+    # Temporary fixed summary table for presentation screenshots
+    st.subheader("📌 Fixed Average Results (Easy/Medium/Hard)")
+    st.caption("Temporary table for screenshotting. Values are fixed and averaged across the three datasets.")
+
+    fixed_avg_df = pd.DataFrame(
+        {
+            "Model": [
+                "sentence-transformers/all-MiniLM-L6-v2",
+                "sentence-transformers/all-mpnet-base-v2",
+                "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+                "vidore/colpali-v1.2",
+                "Qwen/Qwen2.5-VL-3B-Instruct+BAAI/bge-large-en-v1.5",
+                "facebook/nougat-small+BAAI/bge-large-en-v1.5",
+            ],
+            "recall": [
+                0.8541666667,
+                0.9166666667,
+                0.5208333333,
+                0.9583333333,
+                0.8958333333,
+                0.9166666667,
+            ],
+            "mrr": [
+                0.8750000000,
+                0.9270833333,
+                0.5083333333,
+                0.9791666667,
+                0.7743056667,
+                0.8416666667,
+            ],
+        }
+    ).set_index("Model")
+
+    st.dataframe(
+        style_eval_results_table(fixed_avg_df),
+        use_container_width=True,
+        height=256,
+    )
+
+    st.markdown("---")
     
     # Create two columns for configuration
     col1, col2 = st.columns(2)
@@ -677,7 +758,7 @@ def render_evaluation():
                 
                 with res_col1:
                     st.subheader("Results Table")
-                    st.dataframe(results_df.style.highlight_max(axis=0, color='lightgreen'), use_container_width=True)
+                    st.dataframe(style_eval_results_table(results_df), use_container_width=True)
                 
                 with res_col2:
                     st.subheader("Performance Chart")
@@ -755,6 +836,217 @@ def render_evaluation():
                 st.error(f"Benchmark failed: {e}")
                 logger.error(f"Benchmark error: {e}", exc_info=True)
 
+    idx_time_tab, = st.tabs(["⏱️ Indexing Time by Pipeline"])
+    with idx_time_tab:
+        st.caption("Benchmark indexing duration across pipeline/model combinations.")
+
+        text_models = ModelRegistry.get_text_models()
+        multimodal_models = ModelRegistry.get_multimodal_models()
+        vlm_models = ModelRegistry.get_vlm_models()
+
+        pdf_dir = Path("data/pdfs")
+        available_pdfs = sorted([p.name for p in pdf_dir.glob("*.pdf")]) if pdf_dir.exists() else []
+
+        col_idx_1, col_idx_2, col_idx_3 = st.columns(3)
+
+        with col_idx_1:
+            selected_pipeline_types = st.multiselect(
+                "Pipelines",
+                ["Text", "Multimodal", "VLM"],
+                default=["Text", "Multimodal", "VLM"],
+                key="idx_time_pipelines",
+            )
+            selected_pdfs = st.multiselect(
+                "PDFs",
+                available_pdfs,
+                default=available_pdfs,
+                key="idx_time_pdfs",
+            )
+
+        with col_idx_2:
+            selected_dpi = st.selectbox(
+                "DPI",
+                [72, 100, 150, 200, 300],
+                index=2,
+                key="idx_time_dpi",
+            )
+            selected_text_methods = st.multiselect(
+                "Text extraction methods",
+                ["pymupdf", "tesseract", "rapidocr", "docling"],
+                default=["pymupdf"],
+                key="idx_time_text_methods",
+            )
+
+        with col_idx_3:
+            selected_text_models = st.multiselect(
+                "Text models",
+                text_models,
+                default=text_models[:1] if text_models else [],
+                key="idx_time_text_models",
+            )
+            selected_multimodal_models = st.multiselect(
+                "Multimodal models",
+                multimodal_models,
+                default=multimodal_models[:1] if multimodal_models else [],
+                key="idx_time_multimodal_models",
+            )
+            selected_vlm_models = st.multiselect(
+                "VLM models",
+                vlm_models,
+                default=vlm_models[:1] if vlm_models else [],
+                key="idx_time_vlm_models",
+            )
+
+        pipeline_jobs = []
+        if "Text" in selected_pipeline_types:
+            for model_name in selected_text_models:
+                for text_method in selected_text_methods:
+                    pipeline_jobs.append(
+                        {
+                            "pipeline": "text",
+                            "model_name": model_name,
+                            "text_extraction_method": text_method,
+                            "dpi": selected_dpi,
+                        }
+                    )
+
+        if "Multimodal" in selected_pipeline_types:
+            for model_name in selected_multimodal_models:
+                pipeline_jobs.append(
+                    {
+                        "pipeline": "multimodal",
+                        "model_name": model_name,
+                        "text_extraction_method": None,
+                        "dpi": selected_dpi,
+                    }
+                )
+
+        if "VLM" in selected_pipeline_types:
+            for model_name in selected_vlm_models:
+                pipeline_jobs.append(
+                    {
+                        "pipeline": "vlm",
+                        "model_name": model_name,
+                        "text_extraction_method": None,
+                        "dpi": selected_dpi,
+                    }
+                )
+
+        run_index_timing = st.button(
+            "Run indexing timing",
+            key="idx_time_run_btn",
+            type="primary",
+            disabled=not selected_pdfs or not pipeline_jobs,
+        )
+
+        if run_index_timing:
+            results = []
+            total_runs = len(selected_pdfs) * len(pipeline_jobs)
+            completed_runs = 0
+            progress_bar = st.progress(0)
+            progress_text = st.empty()
+
+            for pdf_name in selected_pdfs:
+                pdf_path = pdf_dir / pdf_name
+                for job in pipeline_jobs:
+                    completed_runs += 1
+                    progress_text.write(
+                        f"Running {completed_runs}/{total_runs}: {job['pipeline']} | {job['model_name']} | {pdf_name}"
+                    )
+
+                    status = "success"
+                    error = ""
+                    start_time = time.perf_counter()
+
+                    try:
+                        config = Config(
+                            model_name=job["model_name"],
+                            text_extraction_method=job["text_extraction_method"] or "pymupdf",
+                            dpi=job["dpi"],
+                        )
+                        system = PDFRetrievalSystem(config)
+                        system.process_pdf(str(pdf_path))
+                    except Exception as exc:
+                        status = "failed"
+                        error = str(exc)
+
+                    elapsed_seconds = round(time.perf_counter() - start_time, 4)
+
+                    results.append(
+                        {
+                            "pdf_name": pdf_name,
+                            "pipeline": job["pipeline"],
+                            "model_name": job["model_name"],
+                            "text_extraction_method": job["text_extraction_method"],
+                            "dpi": job["dpi"],
+                            "status": status,
+                            "error": error,
+                            "elapsed_seconds": elapsed_seconds,
+                        }
+                    )
+
+                    progress_bar.progress(completed_runs / total_runs)
+
+            st.session_state["indexing_timing_result"] = results
+            progress_text.write(f"Completed {completed_runs}/{total_runs} runs.")
+
+        timing_result = st.session_state.get("indexing_timing_result", [])
+        if timing_result:
+            detailed_df = pd.DataFrame(timing_result)
+            st.subheader("Detailed results")
+            st.dataframe(detailed_df, use_container_width=True)
+
+            summary_df = detailed_df.copy()
+            summary_df["is_failure"] = (summary_df["status"] != "success").astype(int)
+            summary_df = (
+                summary_df
+                .groupby(["pipeline", "model_name", "text_extraction_method", "dpi"], dropna=False, as_index=False)
+                .agg(
+                    runs=("elapsed_seconds", "count"),
+                    avg_seconds=("elapsed_seconds", "mean"),
+                    min_seconds=("elapsed_seconds", "min"),
+                    max_seconds=("elapsed_seconds", "max"),
+                    failures=("is_failure", "sum"),
+                )
+            )
+            summary_df["avg_seconds"] = summary_df["avg_seconds"].round(4)
+            summary_df["min_seconds"] = summary_df["min_seconds"].round(4)
+            summary_df["max_seconds"] = summary_df["max_seconds"].round(4)
+
+            st.subheader("Summary")
+            st.dataframe(summary_df, use_container_width=True)
+
+            chart_df = summary_df.sort_values("avg_seconds", ascending=False)
+            chart_df["label"] = chart_df.apply(
+                lambda row: f"{row['pipeline']} | {row['model_name']} | {row['text_extraction_method'] or 'n/a'}",
+                axis=1,
+            )
+
+            avg_chart = (
+                alt.Chart(chart_df)
+                .mark_bar()
+                .encode(
+                    x=alt.X("label:N", sort="-y", title="Pipeline | Model | Text Extraction"),
+                    y=alt.Y("avg_seconds:Q", title="Average seconds"),
+                    color=alt.Color("pipeline:N", title="Pipeline"),
+                    tooltip=[
+                        "pipeline",
+                        "model_name",
+                        "text_extraction_method",
+                        "dpi",
+                        "runs",
+                        "failures",
+                        alt.Tooltip("avg_seconds:Q", format=".4f"),
+                        alt.Tooltip("min_seconds:Q", format=".4f"),
+                        alt.Tooltip("max_seconds:Q", format=".4f"),
+                    ],
+                )
+                .properties(height=360)
+            )
+            st.altair_chart(avg_chart, use_container_width=True)
+        else:
+            st.info("Run indexing timing to see detailed and summary results.")
+
     # --- Advanced: DPI Analysis ---
     st.markdown("---")
     st.subheader("🔬 Advanced: Multimodal DPI Sensitivity")
@@ -781,87 +1073,108 @@ def render_evaluation():
             try:
                 # Run Evaluation
                 results_df, detailed_results = evaluator.evaluate_dpi_variants(target_model_dpi, selected_dpis)
-                
-                st.success("Analysis Complete!")
-                
-                # Create columns for Table and Graph
-                res_col1, res_col2 = st.columns(2)
-                
-                with res_col1:
-                    st.subheader("Results Table")
-                    st.dataframe(results_df.style.highlight_max(axis=0, color='lightgreen'), use_container_width=True)
-                
-                with res_col2:
-                    st.subheader("Performance Chart")
-                    # Chart
-                    chart_data = results_df.reset_index().melt('DPI', var_name='Metric', value_name='Score')
-                    
-                    chart = alt.Chart(chart_data).mark_line(point=True).encode(
-                        x=alt.X('DPI', axis=alt.Axis(title='Image Resolution (DPI)')),
-                        y=alt.Y('Score', scale=alt.Scale(domain=[0, 1.0])),
-                        color='Metric',
-                        tooltip=['DPI', 'Metric', 'Score']
-                    ).properties(
-                        title=f"Performance vs DPI: {target_model_dpi}"
-                    )
-                    st.altair_chart(chart, use_container_width=True)
-                
-                # Detailed Analysis
-                st.markdown("---")
-                st.subheader("📝 Detailed Case Analysis")
-                
-                if dataset_name:
-                    st.caption(f"Dataset: {dataset_name}")
-
-                # Show breakdown
-                # Since keys are DPI (int), we iterate through test cases
-                # Use the first DPI results as the base for iteration
-                if selected_dpis:
-                    first_dpi = selected_dpis[0]
-                    first_dpi_results = detailed_results[first_dpi]
-                    
-                    for i, case in enumerate(first_dpi_results):
-                        query = case['query']
-                        ground_truth = case['ground_truth']
-                        
-                        with st.expander(f"Case {i+1}: {query}", expanded=False):
-                            st.markdown("#### Expected Results")
-                            for gt in ground_truth:
-                                page_info = f"(Page {gt['page_num']})" if 'page_num' in gt else ""
-                                st.markdown(f"- 📄 `{gt['pdf_name']}` {page_info}")
-                            
-                            st.markdown("#### Model Predictions by DPI")
-                            
-                            cols = st.columns(len(selected_dpis))
-                            
-                            for idx, dpi in enumerate(selected_dpis):
-                                dpi_res = detailed_results[dpi][i]
-                                retrieved = dpi_res['retrieved']
-                                metrics = dpi_res['metrics']
-                                
-                                with cols[idx]:
-                                    st.markdown(f"**{dpi} DPI**")
-                                    # Color code metrics
-                                    r_val = metrics.get('recall', 0)
-                                    mrr_val = metrics.get('mrr', 0)
-                                    r_color = "green" if r_val == 1.0 else "orange" if r_val > 0 else "red"
-                                    st.markdown(f"Recall: :{r_color}[{r_val:.2f}] | MRR: {mrr_val:.2f}")
-                                    
-                                    for r in retrieved:
-                                        # Check if relevant
-                                        is_relevant = any(
-                                            gt['pdf_name'] == r['pdf_name'] and 
-                                            gt.get('page_num') == r.get('page_num') 
-                                            for gt in ground_truth
-                                        )
-                                        icon = "✅" if is_relevant else "❌"
-                                        
-                                        st.markdown(f"{icon} `{r['pdf_name']}` (p.{r['page_num']})")
-                                        st.caption(f"Score: {r['score']:.4f}")
+                st.session_state.dpi_analysis_result = {
+                    "model": target_model_dpi,
+                    "selected_dpis": list(selected_dpis),
+                    "dataset_name": dataset_name,
+                    "results_df": results_df,
+                    "detailed_results": detailed_results,
+                }
 
             except Exception as e:
                 st.error(f"DPI Analysis failed: {e}")
                 logger.error(f"DPI Analysis error: {e}", exc_info=True)
+
+    dpi_result = st.session_state.get("dpi_analysis_result")
+    if dpi_result:
+        results_df = dpi_result["results_df"]
+        detailed_results = dpi_result["detailed_results"]
+        selected_dpis = dpi_result["selected_dpis"]
+        target_model_dpi = dpi_result["model"]
+        dataset_name_for_result = dpi_result.get("dataset_name")
+
+        if results_df is None or results_df.empty:
+            st.warning("No DPI results available. Ensure PDFs exist in data/pdfs and run the analysis again.")
+            return
+
+        st.success("Analysis Complete!")
+
+        # Create columns for Table and Graph
+        res_col1, res_col2 = st.columns(2)
+
+        with res_col1:
+            st.subheader("Results Table")
+            st.dataframe(style_eval_results_table(results_df), use_container_width=True)
+
+        with res_col2:
+            st.subheader("Performance Chart")
+            chart_data = results_df.reset_index().melt('DPI', var_name='Metric', value_name='Score')
+
+            chart = alt.Chart(chart_data).mark_line(point=True).encode(
+                x=alt.X('DPI', axis=alt.Axis(title='Image Resolution (DPI)')),
+                y=alt.Y('Score', scale=alt.Scale(domain=[0, 1.0])),
+                color='Metric',
+                tooltip=['DPI', 'Metric', 'Score']
+            ).properties(
+                title=f"Performance vs DPI: {target_model_dpi}"
+            )
+            st.altair_chart(chart, use_container_width=True)
+
+        # Detailed Analysis
+        st.markdown("---")
+        st.subheader("📝 Detailed Case Analysis")
+
+        if dataset_name_for_result:
+            st.caption(f"Dataset: {dataset_name_for_result}")
+
+        available_dpis = [dpi for dpi in selected_dpis if dpi in detailed_results and detailed_results[dpi]]
+        if not available_dpis:
+            st.info("No per-case details available for the selected DPIs.")
+            return
+
+        first_dpi = available_dpis[0]
+        first_dpi_results = detailed_results[first_dpi]
+
+        for i, case in enumerate(first_dpi_results):
+            query = case['query']
+            ground_truth = case['ground_truth']
+
+            with st.expander(f"Case {i+1}: {query}", expanded=False):
+                st.markdown("#### Expected Results")
+                for gt in ground_truth:
+                    page_info = f"(Page {gt['page_num']})" if 'page_num' in gt else ""
+                    st.markdown(f"- 📄 `{gt['pdf_name']}` {page_info}")
+
+                st.markdown("#### Model Predictions by DPI")
+
+                cols = st.columns(len(available_dpis))
+
+                for idx, dpi in enumerate(available_dpis):
+                    dpi_case_results = detailed_results.get(dpi, [])
+                    if i >= len(dpi_case_results):
+                        continue
+
+                    dpi_res = dpi_case_results[i]
+                    retrieved = dpi_res['retrieved']
+                    metrics = dpi_res['metrics']
+
+                    with cols[idx]:
+                        st.markdown(f"**{dpi} DPI**")
+                        r_val = metrics.get('recall', 0)
+                        mrr_val = metrics.get('mrr', 0)
+                        r_color = "green" if r_val == 1.0 else "orange" if r_val > 0 else "red"
+                        st.markdown(f"Recall: :{r_color}[{r_val:.2f}] | MRR: {mrr_val:.2f}")
+
+                        for r in retrieved:
+                            is_relevant = any(
+                                gt['pdf_name'] == r['pdf_name'] and
+                                gt.get('page_num') == r.get('page_num')
+                                for gt in ground_truth
+                            )
+                            icon = "✅" if is_relevant else "❌"
+
+                            st.markdown(f"{icon} `{r['pdf_name']}` (p.{r['page_num']})")
+                            st.caption(f"Score: {r['score']:.4f}")
 
 # -----------------------------------------------------------------------------
 # Main Router

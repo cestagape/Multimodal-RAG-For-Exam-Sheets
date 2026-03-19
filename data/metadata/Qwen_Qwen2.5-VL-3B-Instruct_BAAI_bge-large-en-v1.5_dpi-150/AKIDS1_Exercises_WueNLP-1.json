@@ -1,0 +1,38 @@
+[
+  {
+    "pdf_name": "AKIDS1_Exercises_WueNLP-1.pdf",
+    "page_num": 1,
+    "embedding_index": 0,
+    "text": "Algorithmen, KI & Data Science 1 (WS 25/26) Exercise 5: Graphs Prof. Dr. Goran Glavaš, Lennart Keller, Saad Obaid Ul Islam Chair XII for Natural Language Processing, Universität Würzburg Task 1: Breadth first search (BFS) 1. What is the running time of BFS if we represent its input graph by an adjacency matrix and modify the algorithm to handle this form of input? For each vertex u, we need to check for every v ∈ V whether it is adjacent to u. This results in O(V²). 2. Does the BFS tree A (e.g., see L10-slide 24) depend on the ordering of the adjacency lists? Explain by giving an example. Note: We consider the mirrored tree of A to be the same tree. Yes, it does. Changing the order in the adjacency list of node 4 (see L10-slide 24), results in the following BFS tree: 4 6 1 5 2 3"
+  },
+  {
+    "pdf_name": "AKIDS1_Exercises_WueNLP-1.pdf",
+    "page_num": 2,
+    "embedding_index": 1,
+    "text": "Algorithmen, KI & Data Science 1 (WS 2024): Exercise 5 Task 2: Depth First Search (DFS) 1. Give a counterexample to the conjecture that if a directed graph G contains a path from u to v, and if u.vt < v.vt in a depth-first search of G, then v is a descendant (i.e., a child of any depth) of u in the depth-first tree/forest produced. Use the pseudocode of the recursive DFS shown in \"L11 - Graph Algorithms\". Your counterexample should contain the graph as well as vt and ft for every node. Explanation DFS forest: As the recursive variant of DFS (as shown in the lecture) might start from different roots, it possibly produces multiple DFS trees (i.e., a forest). Given a graph G with V = w, u, v and E = (w, u), (u, w), (w, v), let DFS start on w and u being in the adjacency list before v. Thus, u.vt < v.vt and v is not a descendant of u. 2. Give a counterexample to the conjecture that if a directed graph G contains a path from u to v, then any depth-first search must result in v.vt ≤ u.ft. Use the pseudocode of the recursive DFS shown in \"L11 - Graph Algorithms\". Your counterexample should contain the graph as well as vt and ft for every node. Given a graph G with V = w, u, v and E = (w, u), (u, w), (w, v), let DFS start on w and u being in the adjacency list before v. Thus, u.ft ≤ v.vt because u finishes before v is visited. 3. Implement the recursive DFS as shown in L11 - slide 6. More precisely, implement the methods dfs(G) and dfs_visit(G, u) in the provided .ipynb-file. Vertices and adjacency lists should be processed in lexicographical order. Task 3: Topological Sort 1. Show the ordering of vertices produced by topological-sort when it is run on the below graph. Include start and finish times for each vertex. Assume that the DFS procedure considers the vertices in alphabetical order, and assume that each adjacency list is ordered alphabetically."
+  },
+  {
+    "pdf_name": "AKIDS1_Exercises_WueNLP-1.pdf",
+    "page_num": 3,
+    "embedding_index": 2,
+    "text": "Algorithmen, KI & Data Science 1 (WS 2024): Exercise 5 3 m q t u r y v w x n o s p Vertex vt ft m 1 20 q 2 5 t 3 4 r 6 17 u 7 8 y 9 16 v 10 15 w 11 14 z 12 13 x 18 19 n 21 26 o 22 25 s 23 24 p 27 28 List the vertices in descending order of ft: p, n, o, s, m, x, r, y, v, w, z, u, q, t 2. Optional: Give a linear-time algorithm (pseudocode) that, given a directed acyclic graph G = (V, E) and two vertices a, b ∈ V, returns the number of simple paths from a to b in G. For example, the directed acyclic graph of exercise 3.1 contains exactly four simple paths"
+  },
+  {
+    "pdf_name": "AKIDS1_Exercises_WueNLP-1.pdf",
+    "page_num": 4,
+    "embedding_index": 3,
+    "text": "Algorithmen, KI & Data Science 1 (WS 2024): Exercise 5 Key idea is to run DFS for topological sorting until reaching node b. Then keeping track of the number of simple paths for each of the vertices on the way back to the source a. Coming back to the source a yields the total number of simple paths. Following algorithm implements the idea. First, we initialize all vertices v ∈ G.V with v.cp = NIL. The variable cp keeps track of the path count. We then run the algorithm path_count(G,a,b) to determine the number of simple paths from a to b. Algorithm 1 path_count(G,a,b) if a == b then return 1 else if a.cp ≠ NIL then return a.cp else a.cp = 0 for w ∈ G.Adj[a] do a.cp = a.cp + path_count(G,w,b) end for return a.cp end if Task 4: Strongly Connected Component 1. How can the number of strongly connected components of a graph change (increase, decrease or stay the same) if a new edge is added? (a) Increase: This is not possible. Adding a new edge can never remove an existing connection between two vertices. (b) Decrease: This is possible. V = a, b, c and E = (a,b), (b,c). This graph has three strongly connected components. Adding the edge (c,b) reduces the number of strongly connected components to two. (c) Stay the same: This is possible. Consider the same graph as for the decrease scenario and add edge (a,c). Adding this edge does not change anything. 2. Teaching Assistant Lennart rewrites Kosaraju's algorithm for strongly connected components to use the original (instead of the transpose) graph in the second depth-first search and scan the vertices in order of increasing finish times. Give a counterexample to show that the algorithm is not correct. Your counterexample should contain the graph as well as vt and ft for every node."
+  },
+  {
+    "pdf_name": "AKIDS1_Exercises_WueNLP-1.pdf",
+    "page_num": 5,
+    "embedding_index": 4,
+    "text": "Algorithmen, KI & Data Science 1 (WS 2024): Exercise 5 Consider Graph G with V = {a, b, c} and E = {(b, a), (b, c), (c, b)}. The strongly connected components are {a} and {b, c}. However, if DFS starts on b, it could explore c before a. Hence, it holds that c.ft < a.ft < b.ft. Running the second DFS starting on c would reach all other vertices, resulting in a single strongly connected component. This is clearly not correct. Task 5: Bellman Ford 1. Consider the following graph: ``` a /|\\ 2 -6 20 / \\ / \\ b 10 f \\ / / 1 9 17 / \\ / \\ c g h \\ / / 4 6 / \\ e d ``` Find the shortest path from vertex e to vertex h using Bellman-Ford algorithm based on the following edge order: (a,b), (a,f), (b,c), (b,g), (c,h), (d,c), (d,e), (e,a), (f,a), (f,b), (f,g), (g,c), (g,d), (g,h) To do so, complete the following table. Note that not all columns may be needed."
+  },
+  {
+    "pdf_name": "AKIDS1_Exercises_WueNLP-1.pdf",
+    "page_num": 6,
+    "embedding_index": 5,
+    "text": "| I | R1 | R2 | R3 | R4 | R5 | R6 | | --- | --- | --- | --- | --- | --- | --- | | a | b | c | d | e | f | g | h | | v.dist | v.prev | v.dist | v.prev | v.dist | v.prev | v.dist | v.prev | | I | R1 | R2 | R3 | R4 | R5 | R6 | | --- | --- | --- | --- | --- | --- | --- | | a | b | c | d | e | f | g | h | | v.dist | v.prev | v.dist | v.prev | v.dist | v.prev | v.dist | v.prev | Shortest path from e to h: e → f → a → b → g → d → h Distance from e to h: 30 **Task 6: Dijkstra** 1. Implement the Dijkstra algorithm as shown in L11. More precisely, implement the method `dijkstra(G, s)` in the provided .ipynb-file."
+  }
+]

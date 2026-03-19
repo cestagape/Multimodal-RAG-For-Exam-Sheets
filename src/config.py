@@ -21,8 +21,9 @@ class Config:
         self.pdfs_dir = base_data / "pdfs"
 
         # Model-specific directories to allow side-by-side evaluation
-        safe_model_name = self.model_name.replace("/", "_").replace("\\", "_")
-        
+        # Replace "/" "\" and "+" to make safe directory names (e.g. "nougat-small+BAAI_bge-large")
+        safe_model_name = self.model_name.replace("/", "_").replace("\\", "_").replace("+", "_")
+
         # If DPI is specified for evaluation purposes, create a separate index
         if self.dpi:
             safe_model_name = f"{safe_model_name}_dpi-{self.dpi}"

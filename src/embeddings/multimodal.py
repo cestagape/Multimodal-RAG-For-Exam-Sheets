@@ -4,6 +4,7 @@ from typing import List, Union, Any
 import numpy as np
 import logging
 import gc
+from pathlib import Path
 from .base import EmbeddingModel
 
 logger = logging.getLogger(__name__)
@@ -18,28 +19,94 @@ class ColPaliModel(EmbeddingModel):
     def load_model(self):
         logger.info(f"Loading ColPaliModel: {self.model_name} on {self.device}...")
         from colpali_engine.models import ColPali, ColPaliProcessor
-        import os
-        from pathlib import Path
+        from huggingface_hub import snapshot_download
 
-        # Check for local model
         sanitized_name = self.model_name.replace("/", "_").replace("\\", "_")
         local_path = Path("data") / "models" / sanitized_name
-        
+
         model_name_or_path = self.model_name
-        if local_path.exists():
-            logger.info(f"Found local model at {local_path}, using specific path.")
+        if self._is_hf_repo_id(self.model_name):
+            local_path.mkdir(parents=True, exist_ok=True)
+            needs_download = (
+                (not local_path.exists())
+                or (not self._is_local_model_usable(local_path))
+            )
+            if needs_download:
+                logger.info(
+                    f"Local model missing or invalid at {local_path}. Downloading {self.model_name}..."
+                )
+                snapshot_download(
+                    repo_id=self.model_name,
+                    local_dir=str(local_path),
+                    local_dir_use_symlinks=False,
+                    ignore_patterns=["*.msgpack", "*.h5", "*.ot"],
+                )
             model_name_or_path = str(local_path)
 
         dtype = torch.bfloat16 if self.device == "cuda" else torch.float32
-        
-        self.model = ColPali.from_pretrained(
-            model_name_or_path,
-            torch_dtype=dtype
-        ).eval()
+
+        try:
+            self.model = ColPali.from_pretrained(
+                model_name_or_path,
+                torch_dtype=dtype
+            ).eval()
+        except Exception as exc:
+            error_text = str(exc).lower()
+            if self._is_hf_repo_id(self.model_name) and "header too large" in error_text:
+                logger.warning(
+                    "Detected corrupted or partial safetensors in local cache. "
+                    "Re-downloading model snapshot and retrying once."
+                )
+                snapshot_download(
+                    repo_id=self.model_name,
+                    local_dir=str(local_path),
+                    local_dir_use_symlinks=False,
+                    ignore_patterns=["*.msgpack", "*.h5", "*.ot"],
+                    force_download=True,
+                )
+                self.model = ColPali.from_pretrained(
+                    str(local_path),
+                    torch_dtype=dtype
+                ).eval()
+            else:
+                raise
         self.model = self.model.to(self.device)
-        
+
         self.processor = ColPaliProcessor.from_pretrained(model_name_or_path)
         logger.info(f"ColPaliModel {self.model_name} loaded successfully.")
+
+    @staticmethod
+    def _is_hf_repo_id(model_name: str) -> bool:
+        return "/" in model_name and not Path(model_name).exists()
+
+    @staticmethod
+    def _is_lfs_pointer(file_path: Path) -> bool:
+        try:
+            if not file_path.exists() or file_path.stat().st_size > 2048:
+                return False
+            first_line = file_path.read_text(encoding="utf-8", errors="ignore").splitlines()
+            if not first_line:
+                return False
+            return first_line[0].strip() == "version https://git-lfs.github.com/spec/v1"
+        except OSError:
+            return False
+
+    def _is_local_model_usable(self, local_path: Path) -> bool:
+        if not local_path.exists() or not local_path.is_dir():
+            return False
+
+        safetensor_files = list(local_path.rglob("*.safetensors"))
+        if not safetensor_files:
+            return False
+
+        has_valid_weight_file = False
+        for weight_file in safetensor_files:
+            if self._is_lfs_pointer(weight_file):
+                return False
+            if weight_file.stat().st_size > 1024 * 1024:
+                has_valid_weight_file = True
+
+        return has_valid_weight_file
 
     def embed_documents(self, documents: List[Image.Image]) -> np.ndarray:
         """

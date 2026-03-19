@@ -9,6 +9,10 @@ from src.config import Config
 
 logger = logging.getLogger(__name__)
 
+
+def _pdf_stem(pdf_path: Path) -> str:
+    return pdf_path.stem
+
 class Evaluator:
     """
     Evaluates different retrieval systems/models against a ground truth dataset.
@@ -176,11 +180,11 @@ class Evaluator:
 
             try:
                 system.load_all_pdfs()
-                existing_docs = system.storage.get_all_pdfs()
-            except:
+                existing_docs = set(system.storage.get_all_pdfs())
+            except Exception:
                 existing_docs = []
-            
-            missing_pdfs = [p for p in pdfs if p.name not in existing_docs]
+
+            missing_pdfs = [p for p in pdfs if _pdf_stem(p) not in existing_docs]
             
             if missing_pdfs:
                 logger.info(f"Ingesting {len(missing_pdfs)} missing PDFs for DPI {dpi}...")
@@ -212,5 +216,6 @@ class Evaluator:
         df = pd.DataFrame(summary_data)
         if not df.empty:
             df.set_index("DPI", inplace=True)
+            df = df.sort_index()
             
         return df, detailed_results
