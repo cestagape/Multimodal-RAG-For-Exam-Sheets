@@ -3,6 +3,7 @@ from typing import Type, Optional, List, Dict
 from src.embeddings.base import EmbeddingModel
 from src.embeddings.text import TextEmbeddingModel
 from src.embeddings.multimodal import ColPaliModel
+from src.embeddings.jina import JinaEmbeddingModel
 
 @dataclass
 class ModelSpec:
@@ -11,6 +12,7 @@ class ModelSpec:
     embedding_class: Type[EmbeddingModel]
     description: str
     is_vlm: bool = False
+    model_type: str = "text"  # "text" | "colpali" | "jina"
 
 class ModelRegistry:
     _REGISTRY: Dict[str, ModelSpec] = {
@@ -19,26 +21,37 @@ class ModelRegistry:
             model_id="sentence-transformers/all-MiniLM-L6-v2",
             is_multimodal=False,
             embedding_class=TextEmbeddingModel,
-            description="Efficient text embedding model (Default)"
+            description="Efficient text embedding model (Default)",
+            model_type="text"
         ),
         "sentence-transformers/all-mpnet-base-v2": ModelSpec(
             model_id="sentence-transformers/all-mpnet-base-v2",
             is_multimodal=False,
             embedding_class=TextEmbeddingModel,
-            description="High quality text embedding model"
+            description="High quality text embedding model",
+            model_type="text"
         ),
         "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2": ModelSpec(
             model_id="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
             is_multimodal=False,
             embedding_class=TextEmbeddingModel,
-            description="Multilingual text embedding model"
+            description="Multilingual text embedding model",
+            model_type="text"
         ),
         # --- Multimodal model ---
         "vidore/colpali-v1.2": ModelSpec(
             model_id="vidore/colpali-v1.2",
             is_multimodal=True,
             embedding_class=ColPaliModel,
-            description="Multimodal visual-language model"
+            description="Multimodal visual-language model",
+            model_type="colpali"
+        ),
+        "jinaai/jina-embeddings-v4": ModelSpec(
+            model_id="jinaai/jina-embeddings-v4",
+            is_multimodal=True,
+            embedding_class=JinaEmbeddingModel,
+            description="Jina multimodal model with task-based chunking",
+            model_type="jina"
         ),
         # --- VLM text extraction models ---
         "Qwen/Qwen2.5-VL-3B-Instruct+BAAI/bge-large-en-v1.5": ModelSpec(

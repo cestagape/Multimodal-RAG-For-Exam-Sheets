@@ -12,7 +12,8 @@ torch>=2.0.0
 scikit-learn>=1.3.0
 pandas>=2.0.0
 Pillow>=10.0.0
-transformers>=4.36.0
+#transformers>=4.36.0
+transformers==4.52.0
 huggingface_hub>=0.20.0
 accelerate>=0.25.0
 einops>=0.7.0
@@ -21,6 +22,8 @@ bitsandbytes>=0.41.0
 # Multimodal
 colpali-engine>=0.2.0
 qwen-vl-utils>=0.0.8
+peft>=0.15.2
+torchvision
 
 # OCR
 pytesseract>=0.3.10

@@ -10,6 +10,7 @@ from src.models import PageMetadata
 from src.retrieval.storage import EmbeddingStorage
 from src.retrieval.retrieval import RetrievalEngine
 from src.processing.pdf_processor import PDFTextProcessor, PDFImageProcessor, PDFTextOCRProcessor, PDFVLMTextProcessor, PDFNougatTextProcessor
+from src.processing.jina_processor import JinaPDFProcessor
 from src.processing.ocr_engine import get_ocr_engine
 from src.processing.cache import TextCache
 from src.model_registry import ModelRegistry
@@ -27,14 +28,26 @@ class PDFRetrievalSystem:
     def __init__(self, config: Optional[Config] = None):
         self.config = config or Config()
         logger.info(f"Model name: {self.config.model_name}")
-        
-        # Determine mode based on model name
-        if "colpali" in self.config.model_name.lower():
-            # ColPali: Multimodal embeddings (images directly)
+
+        # Get model spec from registry
+        try:
+            self.model_spec = ModelRegistry.get_model_spec(self.config.model_name)
+        except ValueError as e:
+            logger.error(str(e))
+            raise e
+
+        # Determine mode and processor
+        if self.model_spec.model_type == "jina":
+            self.mode = "jina"
+            dpi = self.config.dpi if self.config.dpi else 150
+            self.processor = JinaPDFProcessor(dpi=dpi)
+            self.embedding_gen = self.model_spec.embedding_class(self.config.model_name)
+            logger.info(f"Initialized in jina mode with JinaPDFProcessor (DPI: {dpi})")
+        elif self.model_spec.is_multimodal:
             self.mode = "multimodal"
             dpi = self.config.dpi if self.config.dpi else 150
             self.processor = PDFImageProcessor(dpi=dpi)
-            self.embedding_gen = ColPaliModel(self.config.model_name)
+            self.embedding_gen = self.model_spec.embedding_class(self.config.model_name)
             logger.info(f"Initialized in multimodal mode with {self.processor.__class__.__name__} (DPI: {dpi})")
         elif "nougat" in self.config.model_name.lower():
             # Nougat text extraction: Nougat extracts text from images, then text embeddings
@@ -166,8 +179,11 @@ class PDFRetrievalSystem:
         spec = ModelRegistry.get_model_spec(model_name)
         # Multimodal usually needs the raw PDF or images, so we process from scratch for now
         # (Image caching could be added later)
-        
-        processor = PDFImageProcessor()
+
+        if spec.model_type == "jina":
+            processor = JinaPDFProcessor()
+        else:
+            processor = PDFImageProcessor()
         embedding_gen = spec.embedding_class(model_name)
         
         model_config = Config(model_name=model_name)
@@ -194,10 +210,12 @@ class PDFRetrievalSystem:
         metadata = []
         for idx, chunk in enumerate(chunks):
             meta = chunk["metadata"]
+            # For Jina, store the task header as text so the UI can display it
+            text_content = meta.get("task_header") if spec.model_type == "jina" else None
             metadata.append(PageMetadata(
                 pdf_name=pdf_name,
                 page_num=meta["page"],
-                text=None, # No text for visual models
+                text=text_content,
                 embedding_index=idx
             ))
             
@@ -233,7 +251,12 @@ class PDFRetrievalSystem:
         for idx, chunk in enumerate(chunks):
             meta = chunk["metadata"]
             # Handle text field: if content is text (text, vlm_text, or nougat_text mode), use it; if image (multimodal), None
-            text_content = chunk["content"] if self.mode in ["text", "vlm_text", "nougat_text"] else None
+            if self.mode in ["text", "vlm_text", "nougat_text"]:
+                text_content = chunk["content"]
+            elif self.mode == "jina":
+                text_content = meta.get("task_header")
+            else:
+                text_content = None
 
             metadata.append(PageMetadata(
                 pdf_name=pdf_name,
@@ -270,7 +293,8 @@ class PDFRetrievalSystem:
             # ColPali uses late-interaction scoring
             results = self.retrieval.search_colpali(query_embedding, self.embedding_gen.processor, top_k)
         else:
-            # "text", "vlm_text", and "nougat_text" modes use standard cosine similarity
+            # "text", "vlm_text", "nougat_text", and "jina" modes use cosine similarity
+            logger.info("Performing cosine similarity search...")
             results = self.retrieval.search(query_embedding, top_k)
 
         logger.info(f"Found {len(results)} results")
