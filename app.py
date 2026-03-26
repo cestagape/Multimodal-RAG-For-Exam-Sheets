@@ -404,18 +404,19 @@ def render_search():
 # -----------------------------------------------------------------------------
 def render_management():
     st.header("📂 Document Management")
+
+    # Pre-fetch status for stats and table rendering.
+    status_data = st.session_state.system.get_document_status()
     
     # System Stats
     try:
         if hasattr(st.session_state.system, 'storage'):
             # Count actual PDF files in the pdfs directory
             pdf_files = list(st.session_state.system.config.pdfs_dir.glob("*.pdf"))
-            
-            # Use indexed metadata for page count (only reflects what's loaded)
-            total_pages = 0
-            if hasattr(st.session_state.system.retrieval, 'pdf_metadata'):
-                 # It's safer to sum all values in the dict, as get_all_pdfs might filter by model
-                 total_pages = sum(len(pages) for pages in st.session_state.system.retrieval.pdf_metadata.values())
+
+            # Count pages from persisted metadata across indexed documents.
+            # This avoids showing 0 before retrieval cache is loaded in memory.
+            total_pages = sum((item.get("page_count") or 0) for item in status_data)
             
             col1, col2 = st.columns(2)
             col1.metric("PDFs", len(pdf_files))
@@ -425,9 +426,6 @@ def render_management():
         st.error(f"Error loading stats: {e}")
     
     st.markdown("---")
-    
-    # Pre-fetch status for use in columns
-    status_data = st.session_state.system.get_document_status()
 
     # Create two columns for Upload and Processing
     col_upload, col_process = st.columns(2)
@@ -670,47 +668,6 @@ def render_evaluation():
     if "indexing_timing_result" not in st.session_state:
         st.session_state.indexing_timing_result = []
 
-    # Temporary fixed summary table for presentation screenshots
-    st.subheader("📌 Fixed Average Results (Easy/Medium/Hard)")
-    st.caption("Temporary table for screenshotting. Values are fixed and averaged across the three datasets.")
-
-    fixed_avg_df = pd.DataFrame(
-        {
-            "Model": [
-                "sentence-transformers/all-MiniLM-L6-v2",
-                "sentence-transformers/all-mpnet-base-v2",
-                "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
-                "vidore/colpali-v1.2",
-                "Qwen/Qwen2.5-VL-3B-Instruct+BAAI/bge-large-en-v1.5",
-                "facebook/nougat-small+BAAI/bge-large-en-v1.5",
-            ],
-            "recall": [
-                0.8541666667,
-                0.9166666667,
-                0.5208333333,
-                0.9583333333,
-                0.8958333333,
-                0.9166666667,
-            ],
-            "mrr": [
-                0.8750000000,
-                0.9270833333,
-                0.5083333333,
-                0.9791666667,
-                0.7743056667,
-                0.8416666667,
-            ],
-        }
-    ).set_index("Model")
-
-    st.dataframe(
-        style_eval_results_table(fixed_avg_df),
-        use_container_width=True,
-        height=256,
-    )
-
-    st.markdown("---")
-    
     # Create two columns for configuration
     col1, col2 = st.columns(2)
     
