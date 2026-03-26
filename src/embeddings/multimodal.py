@@ -48,7 +48,8 @@ class ColPaliModel(EmbeddingModel):
         try:
             self.model = ColPali.from_pretrained(
                 model_name_or_path,
-                torch_dtype=dtype
+                torch_dtype=dtype,
+                device_map=self.device,
             ).eval()
         except Exception as exc:
             error_text = str(exc).lower()
@@ -66,11 +67,11 @@ class ColPaliModel(EmbeddingModel):
                 )
                 self.model = ColPali.from_pretrained(
                     str(local_path),
-                    torch_dtype=dtype
+                    torch_dtype=dtype,
+                    device_map=self.device,
                 ).eval()
             else:
                 raise
-        self.model = self.model.to(self.device)
 
         self.processor = ColPaliProcessor.from_pretrained(model_name_or_path)
         logger.info(f"ColPaliModel {self.model_name} loaded successfully.")

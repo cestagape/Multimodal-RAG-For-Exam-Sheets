@@ -83,7 +83,8 @@ class NougatTextExtractor:
             else:
                 self.model = VisionEncoderDecoderModel.from_pretrained(
                     self.model_name,
-                    torch_dtype=torch.float32
+                    torch_dtype=torch.float32,
+                    low_cpu_mem_usage=False,
                 )
                 self.model.to(self.device)
 

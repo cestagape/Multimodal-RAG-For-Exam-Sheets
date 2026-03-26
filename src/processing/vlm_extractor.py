@@ -86,6 +86,7 @@ class VLMTextExtractor:
                 self.model = Qwen2_5_VLForConditionalGeneration.from_pretrained(
                     self.model_name,
                     torch_dtype=torch.float32,
+                    low_cpu_mem_usage=False,
                 ).to(self.device)
 
             self.processor = AutoProcessor.from_pretrained(self.model_name)
