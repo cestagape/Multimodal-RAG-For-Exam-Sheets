@@ -180,9 +180,9 @@ st.markdown("""
 # -----------------------------------------------------------------------------
 # System Initialization
 # -----------------------------------------------------------------------------
-def initialize_system(model_name=None, extraction_method=None, load_existing=False):
+def initialize_system(model_name=None, extraction_method=None, load_existing=False, jina_chunking_mode="task"):
     """Initialize the backend retrieval system"""
-    config = Config(model_name=model_name, text_extraction_method=extraction_method) if model_name else Config()
+    config = Config(model_name=model_name, text_extraction_method=extraction_method, jina_chunking_mode=jina_chunking_mode) if model_name else Config()
     system = PDFRetrievalSystem(config)
     system._existing_data_loaded = False
     if load_existing:
@@ -284,7 +284,7 @@ def render_search():
         is_multimodal = False
         try:
             is_multimodal = ModelRegistry.get_model_spec(selected_model).is_multimodal
-        except: 
+        except:
             pass
 
         selected_extraction = st.selectbox(
@@ -295,7 +295,7 @@ def render_search():
         )
 
         # Trigger reload if needed
-        if (selected_model != current_model or 
+        if (selected_model != current_model or
            (not is_multimodal and selected_extraction != current_extract)):
             with st.spinner(f"Switching to {selected_model}..."):
                 st.session_state.system = initialize_system(selected_model, selected_extraction, load_existing=True)
@@ -501,6 +501,21 @@ def render_management():
 
                 with p_tab2:
                     multi_models = st.multiselect("Models", ModelRegistry.get_multimodal_models(), key="bulk_multi_models")
+                    has_jina = any(
+                        ModelRegistry.get_model_spec(m).model_type == "jina"
+                        for m in multi_models
+                    )
+                    if has_jina:
+                        jina_chunking_label = st.radio(
+                            "Jina Chunking",
+                            ["Task chunks", "Whole page"],
+                            horizontal=True,
+                            help="Task chunks: crops each detected task region. Whole page: one image per page.",
+                            key="bulk_jina_chunking"
+                        )
+                        jina_chunking_mode = "task" if jina_chunking_label == "Task chunks" else "page"
+                    else:
+                        jina_chunking_mode = "task"
                     if st.button("Run Multimodal", key="btn_run_multimodal"):
                         if not multi_models:
                             st.warning("Select a model.")
@@ -514,7 +529,8 @@ def render_management():
                                     pdf_path = str(st.session_state.system.config.pdfs_dir / pdf)
                                     for model in multi_models:
                                         status_msg.text(f"Processing {pdf}...")
-                                        st.session_state.system.run_multimodal_pipeline(pdf_path, model)
+                                        mode = jina_chunking_mode if ModelRegistry.get_model_spec(model).model_type == "jina" else "task"
+                                        st.session_state.system.run_multimodal_pipeline(pdf_path, model, jina_chunking_mode=mode)
                                         current_step += 1
                                         progress.progress(current_step / total_steps)
                                 st.success("Done!")

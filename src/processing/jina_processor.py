@@ -28,20 +28,28 @@ class JinaPDFProcessor(DocumentProcessor):
     """
     Chunks a PDF by task headers and renders each task region as a PIL image.
     Falls back to page-level chunks when no headers are found.
+
+    chunking_mode:
+      "task" — detect task headers, crop each task region (default)
+      "page" — one full-page image per page, no header detection
     """
 
-    def __init__(self, dpi: int = 150):
+    def __init__(self, dpi: int = 150, chunking_mode: str = "task"):
         self.dpi = dpi
+        self.chunking_mode = chunking_mode
 
     def process(self, file_path: str) -> List[Dict[str, Any]]:
-        logger.info(f"JinaPDFProcessor: processing {file_path}")
-        tasks = _extract_tasks_from_pdf(file_path, dpi=self.dpi)
+        logger.info(f"JinaPDFProcessor: processing {file_path} (mode={self.chunking_mode})")
 
-        if not tasks:
-            logger.warning(
-                f"No task headers found in {file_path}. Falling back to page-level chunks."
-            )
+        if self.chunking_mode == "page":
             tasks = _extract_pages_from_pdf(file_path)
+        else:
+            tasks = _extract_tasks_from_pdf(file_path, dpi=self.dpi)
+            if not tasks:
+                logger.warning(
+                    f"No task headers found in {file_path}. Falling back to page-level chunks."
+                )
+                tasks = _extract_pages_from_pdf(file_path)
 
         chunks = []
         for task in tasks:

@@ -7,10 +7,11 @@ from pathlib import Path
 
 class Config:
 
-    def __init__(self, model_name: str = "sentence-transformers/all-MiniLM-L6-v2", text_extraction_method: str = "pymupdf", dpi: int = None):
+    def __init__(self, model_name: str = "sentence-transformers/all-MiniLM-L6-v2", text_extraction_method: str = "pymupdf", dpi: int = None, jina_chunking_mode: str = "task"):
         self.model_name = model_name
         self.text_extraction_method = text_extraction_method
         self.dpi = dpi
+        self.jina_chunking_mode = jina_chunking_mode
 
         # Default text embedding model for nougat/VLM modes when not specified in model_name
         # Options: "all-MiniLM-L6-v2" (fast, smaller) or "BAAI/bge-large-en-v1.5" (better quality, larger)

@@ -40,7 +40,7 @@ class PDFRetrievalSystem:
         if self.model_spec.model_type == "jina":
             self.mode = "jina"
             dpi = self.config.dpi if self.config.dpi else 150
-            self.processor = JinaPDFProcessor(dpi=dpi)
+            self.processor = JinaPDFProcessor(dpi=dpi, chunking_mode=self.config.jina_chunking_mode)
             self.embedding_gen = self.model_spec.embedding_class(self.config.model_name)
             logger.info(f"Initialized in jina mode with JinaPDFProcessor (DPI: {dpi})")
         elif self.model_spec.is_multimodal:
@@ -170,18 +170,18 @@ class PDFRetrievalSystem:
         if self.config.model_name == model_name:
             self.retrieval.add_pdf(pdf_name, embeddings, metadata)
 
-    def run_multimodal_pipeline(self, pdf_path: str, model_name: str) -> None:
+    def run_multimodal_pipeline(self, pdf_path: str, model_name: str, jina_chunking_mode: str = "task") -> None:
         """
         Run full multimodal pipeline (Extraction + Embedding)
         """
         logger.info(f"Running multimodal pipeline for {pdf_path} with {model_name}")
-        
+
         spec = ModelRegistry.get_model_spec(model_name)
         # Multimodal usually needs the raw PDF or images, so we process from scratch for now
         # (Image caching could be added later)
 
         if spec.model_type == "jina":
-            processor = JinaPDFProcessor()
+            processor = JinaPDFProcessor(chunking_mode=jina_chunking_mode)
         else:
             processor = PDFImageProcessor()
         embedding_gen = spec.embedding_class(model_name)
