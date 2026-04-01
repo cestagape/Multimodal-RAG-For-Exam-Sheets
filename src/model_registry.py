@@ -31,13 +31,6 @@ class ModelRegistry:
             description="High quality text embedding model",
             model_type="text"
         ),
-        "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2": ModelSpec(
-            model_id="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
-            is_multimodal=False,
-            embedding_class=TextEmbeddingModel,
-            description="Multilingual text embedding model",
-            model_type="text"
-        ),
         # --- Multimodal model ---
         "vidore/colpali-v1.2": ModelSpec(
             model_id="vidore/colpali-v1.2",

@@ -3,12 +3,24 @@
     "pdf_name": "AKIDS1_Exercises_WueNLP-4.pdf",
     "page_num": 1,
     "embedding_index": 0,
-    "text": "Task   1:   Metaheuristic   Search"
+    "text": "Page 1"
   },
   {
     "pdf_name": "AKIDS1_Exercises_WueNLP-4.pdf",
     "page_num": 2,
     "embedding_index": 1,
-    "text": "Task   2:   Constrained   Satisfaction   Problems"
+    "text": "Page 2"
+  },
+  {
+    "pdf_name": "AKIDS1_Exercises_WueNLP-4.pdf",
+    "page_num": 3,
+    "embedding_index": 2,
+    "text": "Page 3"
+  },
+  {
+    "pdf_name": "AKIDS1_Exercises_WueNLP-4.pdf",
+    "page_num": 4,
+    "embedding_index": 3,
+    "text": "Page 4"
   }
 ]

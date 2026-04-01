@@ -108,7 +108,7 @@ class Evaluator:
         self.results[system.config.model_name] = avg_metrics
         return avg_metrics, detailed_results
 
-    def evaluate_system(self, model_name: str, extraction_method: str = "pymupdf", ingest: bool = False) -> Tuple[Dict[str, float], List[Dict]]:
+    def evaluate_system(self, model_name: str, extraction_method: str = "pymupdf", ingest: bool = False, jina_chunking_mode: str = "page") -> Tuple[Dict[str, float], List[Dict]]:
         """
         Run evaluation for a specific model configuration.
         
@@ -123,7 +123,11 @@ class Evaluator:
         logger.info(f"Starting evaluation for model: {model_name} (Extraction: {extraction_method})")
         
         # Setup system
-        config = Config(model_name=model_name, text_extraction_method=extraction_method)
+        config = Config(
+            model_name=model_name,
+            text_extraction_method=extraction_method,
+            jina_chunking_mode=jina_chunking_mode,
+        )
         system = PDFRetrievalSystem(config)
         
         if ingest:
@@ -142,19 +146,24 @@ class Evaluator:
 
         return self.evaluate_on_system(system)
 
-    def compare_models(self, models: List[str], extraction_method: str = "pymupdf", ingest: bool = False) -> Tuple[pd.DataFrame, Dict[str, List[Dict]]]:
+    def compare_models(self, models: List[str], extraction_method: str = "pymupdf", ingest: bool = False, jina_chunking_mode: str = "page") -> Tuple[pd.DataFrame, Dict[str, List[Dict]]]:
         """
         Compare multiple models and return a DataFrame of results and detailed logs.
         """
         all_details = {}
         for model in models:
-            avg_metrics, details = self.evaluate_system(model, extraction_method=extraction_method, ingest=ingest)
+            avg_metrics, details = self.evaluate_system(
+                model,
+                extraction_method=extraction_method,
+                ingest=ingest,
+                jina_chunking_mode=jina_chunking_mode,
+            )
             all_details[model] = details
             
         df = pd.DataFrame.from_dict(self.results, orient='index')
         return df, all_details
 
-    def evaluate_dpi_variants(self, model_name: str, dpi_list: List[int]) -> Tuple[pd.DataFrame, Dict[int, List[Dict]]]:
+    def evaluate_dpi_variants(self, model_name: str, dpi_list: List[int], jina_chunking_mode: str = "page") -> Tuple[pd.DataFrame, Dict[int, List[Dict]]]:
         """
         Evaluate a single multimodal model across different DPI settings.
         Creates separate indices for each DPI to prevent collisions.
@@ -168,7 +177,7 @@ class Evaluator:
             
             # 1. Initialize System with specific DPI Config
             # This creates a unique index path: embeddings/model_name_dpi-XXX
-            config = Config(model_name=model_name, dpi=dpi)
+            config = Config(model_name=model_name, dpi=dpi, jina_chunking_mode=jina_chunking_mode)
             system = PDFRetrievalSystem(config)
             
             # 2. Intelligent Ingestion

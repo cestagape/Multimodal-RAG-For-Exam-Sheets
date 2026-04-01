@@ -3,18 +3,30 @@
     "pdf_name": "AKIDS1_Exercises_WueNLP-3.pdf",
     "page_num": 1,
     "embedding_index": 0,
-    "text": "1 Task   1:   Two   Friends   Problem"
+    "text": "Page 1"
   },
   {
     "pdf_name": "AKIDS1_Exercises_WueNLP-3.pdf",
     "page_num": 2,
     "embedding_index": 1,
-    "text": "2 Task   2:   Decantation   Problem"
+    "text": "Page 2"
   },
   {
     "pdf_name": "AKIDS1_Exercises_WueNLP-3.pdf",
     "page_num": 3,
     "embedding_index": 2,
-    "text": "3 Task   3:   Shortest   Path   Problem"
+    "text": "Page 3"
+  },
+  {
+    "pdf_name": "AKIDS1_Exercises_WueNLP-3.pdf",
+    "page_num": 4,
+    "embedding_index": 3,
+    "text": "Page 4"
+  },
+  {
+    "pdf_name": "AKIDS1_Exercises_WueNLP-3.pdf",
+    "page_num": 5,
+    "embedding_index": 4,
+    "text": "Page 5"
   }
 ]

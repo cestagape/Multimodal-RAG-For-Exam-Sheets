@@ -1,7 +1,12 @@
 **/__pycache__
 .venv/
+
+# Local Jina embeddings
 data/models/jinaai_jina-embeddings-v4/
 
 # Local ColPali training artifacts and checkpoints
 data/models/vidore_colpali-v1.2/*.safetensors
 data/models/vidore_colpali-v1.2/checkpoint-*/
+
+# Local evaluation results
+data/results
