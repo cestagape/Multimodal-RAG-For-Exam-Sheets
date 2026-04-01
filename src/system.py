@@ -224,6 +224,63 @@ class PDFRetrievalSystem:
         if self.config.model_name == model_name:
             self.retrieval.add_pdf(pdf_name, embeddings, metadata)
 
+    def run_vlm_pipeline(self, pdf_path: str, model_name: str) -> None:
+        """
+        Run VLM text extraction + text embedding pipeline.
+        Expects a composite model id like:
+        - Qwen/Qwen2.5-VL-3B-Instruct+BAAI/bge-large-en-v1.5
+        - facebook/nougat-small+BAAI/bge-large-en-v1.5
+        """
+        logger.info(f"Running VLM pipeline for {pdf_path} with {model_name}")
+
+        spec = ModelRegistry.get_model_spec(model_name)
+        if not spec.is_vlm:
+            raise ValueError(f"Model '{model_name}' is not a VLM text pipeline model.")
+
+        if "+" in model_name:
+            extractor_model, text_model = model_name.split("+", 1)
+        else:
+            extractor_model = model_name
+            text_model = self.config.default_text_embedding_model
+
+        # Match processor family to extractor model
+        if "nougat" in extractor_model.lower():
+            processor = PDFNougatTextProcessor(model_name=extractor_model)
+        else:
+            processor = PDFVLMTextProcessor(model_name=extractor_model)
+
+        embedding_gen = TextEmbeddingModel(text_model)
+        model_config = Config(model_name=model_name)
+        storage = EmbeddingStorage(model_config)
+
+        # 1) Extract text chunks from PDF pages
+        chunks = processor.process(pdf_path)
+        if not chunks:
+            logger.warning(f"No content extracted from {pdf_path}")
+            return
+
+        # 2) Embed extracted text
+        texts = [c["content"] for c in chunks]
+        embeddings = embedding_gen.embed_documents(texts)
+
+        # 3) Save embeddings + metadata
+        pdf_name = Path(pdf_path).name
+        metadata = []
+        for idx, chunk in enumerate(chunks):
+            meta = chunk["metadata"]
+            metadata.append(PageMetadata(
+                pdf_name=pdf_name,
+                page_num=meta["page"],
+                text=chunk["content"],
+                embedding_index=idx
+            ))
+
+        storage.save(pdf_name, embeddings, metadata)
+
+        # Update current in-memory index if this system is currently using this model
+        if self.config.model_name == model_name:
+            self.retrieval.add_pdf(pdf_name, embeddings, metadata)
+
     def process_pdf(self, pdf_path: str) -> None:
         """
         Process a PDF: extract content, generate embeddings, and save
